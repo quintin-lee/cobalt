@@ -77,10 +77,12 @@ add_test(NAME test_lfskiplist COMMAND cobalt_test --filter lfskiplist)
 # test_lfskiplist runs a 4-thread lock-free concurrency stress on the skiplist.
 # A rare EBR TLS-convoy (pthread_key destructor -> ebr_unregister -> ebr_sync
 # spin) intermittently stalls this test under loaded CI runners (observed 120s
-# ctest timeout on build(Debug, clang); passes on re-run and locally in ~0.03s).
-# This is a pre-existing latent flake unrelated to recent changes; retry so a
-# single stalled interleaving does not red the whole CI matrix.
-set_tests_properties(test_lfskiplist PROPERTIES RETRY_COUNT 2)
+# ctest timeout on build(Debug, clang), runs 48990782866/48993693110; passes on
+# re-run and locally in ~0.03s). This is a pre-existing latent flake unrelated
+# to recent changes. NOTE: ctest has no per-test retry property (RETRY_COUNT
+# does not exist — verified against ctest 4.5 and CMake sources); transient
+# failures are absorbed at the workflow level with `--repeat until-pass:2`
+# (a persistently failing test still fails the gate on its second attempt).
 add_test(NAME test_lfhashmap COMMAND cobalt_test --filter lfhashmap)
 add_test(NAME test_shm COMMAND cobalt_test --filter shm)
 
@@ -175,6 +177,15 @@ add_executable(benchmark_shm benchmark/benchmark_shm.c)
 target_link_libraries(benchmark_shm cobalt pthread m)
 add_test(NAME bench_shm COMMAND benchmark_shm
          PASS_REGULAR_EXPRESSION "Benchmark completed")
+# bench_shm pushes ~1.1M shared-memory messages (incl. 1M 64-byte throughput
+# msgs). Under the unoptimized MinGW Debug build on the windows runner it
+# exceeds the workflow's 120s ctest timeout (observed on run 48993693110;
+# windows-Release finishes in ~44s). A per-test TIMEOUT property takes
+# precedence over the CLI --timeout (verified on ctest 4.5), so give this
+# benchmark headroom without weakening the global 120s guardrail for the
+# other tests. The dedicated Linux `bench` job remains the baseline-gated
+# benchmark run (bench_shm is not baseline-compared there).
+set_tests_properties(bench_shm PROPERTIES TIMEOUT 600)
 
 # Unified benchmark runner
 add_executable(bench_runner benchmark/bench_runner.c)

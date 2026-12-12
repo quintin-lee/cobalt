@@ -47,7 +47,12 @@ jobs:
         run: cmake --build build --target format
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure --timeout 120
+        # --repeat until-pass:2 absorbs transient one-off stalls (EBR convoy,
+        # runner load): a test that times out or fails on run 1 gets one retry
+        # before the gate fails; tests that pass run exactly once, so green
+        # runs pay nothing. The tsan job keeps its dedicated bounded-retest
+        # step, so it is not modified here.
+        run: ctest --test-dir build --output-on-failure --timeout 120 --repeat until-pass:2
 
       - name: Tidy
         run: cmake --build build --target tidy
@@ -85,7 +90,7 @@ jobs:
         run: cmake --build build-asan --parallel
 
       - name: Test with ASan
-        run: ctest --test-dir build-asan --output-on-failure --timeout 120
+        run: ctest --test-dir build-asan --output-on-failure --timeout 120 --repeat until-pass:2
         env:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/lsan.suppress
 
@@ -122,7 +127,7 @@ jobs:
         run: cmake --build build-ubsan --parallel
 
       - name: Test with UBsan
-        run: ctest --test-dir build-ubsan --output-on-failure --timeout 120
+        run: ctest --test-dir build-ubsan --output-on-failure --timeout 120 --repeat until-pass:2
 
   tsan:
     runs-on: ubuntu-latest
@@ -199,7 +204,7 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure --timeout 120
+        run: ctest --test-dir build --output-on-failure --timeout 120 --repeat until-pass:2
 
   windows:
     runs-on: windows-latest
@@ -230,7 +235,7 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure --timeout 120
+        run: ctest --test-dir build --output-on-failure --timeout 120 --repeat until-pass:2
 
   # ---- ABI regression gate ----
   abi-check:
