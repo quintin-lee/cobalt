@@ -175,3 +175,9 @@ target_link_libraries(bench_runner cobalt pthread m)
 
 add_test(NAME bench_runner COMMAND bench_runner
          PASS_REGULAR_EXPRESSION "Benchmark suite complete")
+
+# Research harnesses (out-of-circuit: not registered in ctest, not run in CI)
+if(COBALT_BUILD_RESEARCH)
+    add_executable(bench_shm_scaling research/bench_shm_scaling.c)
+    target_link_libraries(bench_shm_scaling cobalt pthread m)
+endif()

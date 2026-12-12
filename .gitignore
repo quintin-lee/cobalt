@@ -121,6 +121,7 @@ coverage.info
 coverage_report/
 lcov.info
 *.info
+tests/research/results/
 
 # --- AI ---
 AGENTS.md
