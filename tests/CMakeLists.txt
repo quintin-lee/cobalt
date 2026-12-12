@@ -184,3 +184,22 @@ if(COBALT_BUILD_RESEARCH)
     add_executable(reclaim_compare research/reclaim_compare.c)
     target_link_libraries(reclaim_compare cobalt pthread m)
 endif()
+
+# Fuzz harnesses (opt-in research tool: not registered in ctest, not run in CI;
+# ASan+UBSan instrumented; standalone chaos mains read tests/fuzz/seeds/)
+if(COBALT_BUILD_FUZZ)
+    foreach(_fuzz_target fuzz_json_dom fuzz_json_sax fuzz_regex)
+        add_executable(${_fuzz_target} fuzz/${_fuzz_target}.c)
+        target_include_directories(${_fuzz_target} PRIVATE
+                                   ${CMAKE_SOURCE_DIR}/include
+                                   ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(${_fuzz_target} cobalt)
+        if(UNIX)
+            target_link_libraries(${_fuzz_target} pthread m)
+        endif()
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+            target_compile_options(${_fuzz_target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            target_link_options(${_fuzz_target} PRIVATE -fsanitize=address,undefined)
+        endif()
+    endforeach()
+endif()

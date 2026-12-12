@@ -22,6 +22,7 @@ option(COBALT_COVERAGE_THRESHOLD "Minimum coverage percentage to pass (0 = no ch
 option(COBALT_RUN_ASAN "Build with AddressSanitizer" OFF)
 option(COBALT_RUN_TSAN "Build with ThreadSanitizer" OFF)
 option(COBALT_BUILD_RESEARCH "Build research harnesses (tests/research, not in ctest/CI)" OFF)
+option(COBALT_BUILD_FUZZ "Build fuzz harnesses (tests/fuzz, ASan+UBSan, not in ctest/CI)" OFF)
 
 # ASAN build flags
 if(COBALT_RUN_ASAN)
