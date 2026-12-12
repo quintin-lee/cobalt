@@ -41,10 +41,17 @@
  *
  * Usage:
  *   reclaim_compare [--selftest] [--json [DIR]] [--regimes short|long|both]
+ *                   [--backend ebr|hp|rcu]
  *   --selftest      10k ops per backend (single thread, long regime):
  *                   content integrity + iterator-liveness + pool drain.
  *   --json [DIR]    emit DIR/reclaim_compare.json (default:
  *                   tests/research/results).
+ *   --backend NAME  run only one backend's cells (default: all three).
+ *
+ * Liveness guarantee: a pool-exhausted op waits at most 4096 spins (with a
+ * reclaim hook every 64th spin) before giving up and counting itself as
+ * pool_dry — the cell therefore always terminates, and starvation shows up
+ * as pool_stalls/pool_dry in the results instead of a hanging benchmark.
  */
 #include "cobalt/memory/ebr.h"
 #include "cobalt/platform/thread.h"
@@ -537,7 +544,12 @@ static int rcu_reclaim(void *state, int bidx, pool_t *pool)
     (void)bidx;
     rcu_state_t *rs = (rcu_state_t *)state;
     unsigned     spin;
-    for (spin = 0; spin < 2048; spin++) {
+    /* Quiescent-state attempt: a SHORT bounded spin. A long spin here
+     * multiplies with pool_alloc's every-64-spin reclaim calls into a
+     * yield storm under oversubscription (observed: 400s stall on the
+     * rcu T=8 cell); a 64-yield attempt keeps one reclaim call O(bounded)
+     * and lets the pool's own retry cadence do the amortized waiting. */
+    for (spin = 0; spin < 64; spin++) {
         if (atomic_load_explicit(&rs->readers, memory_order_acquire) == 0) {
             break;
         }
@@ -690,7 +702,7 @@ node_t *pool_alloc(pool_t *p, void *reclaim_ctx, reclaim_hook_fn do_reclaim)
     for (spin = 0; spin < 4096; spin++) {
         h = atomic_load_explicit(&p->free_head, memory_order_acquire);
         if (h == 0) {
-            if (do_reclaim != NULL) {
+            if ((spin & 63u) == 0u && do_reclaim != NULL) {
                 do_reclaim(reclaim_ctx);
             }
             cobalt_thread_yield();
@@ -705,9 +717,11 @@ node_t *pool_alloc(pool_t *p, void *reclaim_ctx, reclaim_hook_fn do_reclaim)
             return NNODE(h);
         }
     }
-    /* pool dry: record backpressure, wait harder */
+    /* pool dry: bounded backpressure wait (capped so a starving cell
+     * cannot turn one dry episode into minutes of yield storms); the
+     * op gives up and is counted as pool_dry by the caller */
     atomic_fetch_add_explicit(&p->stalls, 1, memory_order_relaxed);
-    for (spin = 0; spin < 65536; spin++) {
+    for (spin = 0; spin < 4096; spin++) {
         h = atomic_load_explicit(&p->free_head, memory_order_acquire);
         if (h != 0) {
             if (atomic_compare_exchange_weak_explicit(&p->free_head,
@@ -719,8 +733,10 @@ node_t *pool_alloc(pool_t *p, void *reclaim_ctx, reclaim_hook_fn do_reclaim)
                 return NNODE(h);
             }
         }
-        if (do_reclaim != NULL) {
-            do_reclaim(reclaim_ctx);
+        if ((spin & 63u) == 0u) {
+            if (do_reclaim != NULL) {
+                do_reclaim(reclaim_ctx);
+            }
         }
         cobalt_thread_yield();
     }
