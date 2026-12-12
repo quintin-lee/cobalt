@@ -30,7 +30,10 @@ One workload, three reclamation backends swapped through a vtable
 - **hp** — hazard-pointer prototype: 32 rotating hazard slots per thread;
   retire = check-and-free (scan all `MAX_THREADS × HP_SLOTS` live slots;
   free immediately unless the node is hazardous or a batch-fallback reader is
-  active). Batches > 32 pins degrade to the global `fb_readers` fallback.
+  active). Batches > 32 pins degrade to the global `fb_readers` fallback;
+   batches <= 32 pins pin nothing (the sweep's content check then runs without
+   hazard coverage - a documented POC gap; array-owned pool nodes + the
+   `value == key*7` invariant make it harmless here, see source comment).
 - **rcu** — RCU-lite: global reader counter, per-op ++/--, long sweeps hold
   one extra reader; retired nodes go to a global LIFO drained only at a
   blocking quiescent state (bounded 64-yield spin per attempt; naive by

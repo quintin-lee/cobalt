@@ -179,10 +179,16 @@ add_test(NAME bench_runner COMMAND bench_runner
 # Research harnesses (out-of-circuit: not registered in ctest, not run in CI)
 if(COBALT_BUILD_RESEARCH)
     add_executable(bench_shm_scaling research/bench_shm_scaling.c)
-    target_link_libraries(bench_shm_scaling cobalt pthread m)
+    target_link_libraries(bench_shm_scaling cobalt)
+    if(UNIX)
+        target_link_libraries(bench_shm_scaling pthread m)
+    endif()
 
     add_executable(reclaim_compare research/reclaim_compare.c)
-    target_link_libraries(reclaim_compare cobalt pthread m)
+    target_link_libraries(reclaim_compare cobalt)
+    if(UNIX)
+        target_link_libraries(reclaim_compare pthread m)
+    endif()
 endif()
 
 # Fuzz harnesses (opt-in research tool: not registered in ctest, not run in CI;

@@ -449,6 +449,12 @@ static void hp_batch_begin(void *state, int bidx, unsigned count, pool_t *pool)
          * so every retire in the window defers (documented HP limit) */
         atomic_fetch_add_explicit(&hs->fb_readers, 1, memory_order_release);
     }
+    /* Known POC gap (reviewer note): sweeps with count <= HP_SLOTS pin
+     * nothing, so their content check runs without hazard coverage.
+     * Harmless in this harness — pool nodes are array-owned and the
+     * value == key*7 invariant holds for every live/reused node, so the
+     * worst case is a rare conservative liveness_errors invalidation.
+     * A per-node pinning batch is the natural v3 reclamation-spec fix. */
 }
 
 static void hp_batch_end(void *state, int bidx, unsigned count, pool_t *pool)
@@ -1059,15 +1065,19 @@ static int run_cell2(
         uint64_t  n   = total_ops;
         uint64_t *all = (uint64_t *)malloc((size_t)n * sizeof(uint64_t));
         uint64_t  p   = 0;
-        for (i = 0; i < nthreads; i++) {
-            memcpy(all + p, ws[i]->op_lat, per_thread * sizeof(uint64_t));
-            p += per_thread;
+        if (all != NULL) {
+            for (i = 0; i < nthreads; i++) {
+                memcpy(all + p, ws[i]->op_lat, per_thread * sizeof(uint64_t));
+                p += per_thread;
+            }
+            qsort(all, (size_t)n, sizeof(uint64_t), cmp_u64);
+            out->p50_ns  = all[(n * 50u) / 100u];
+            out->p99_ns  = all[(n * 99u) / 100u];
+            out->p999_ns = all[n >= 1000u ? (n * 999u) / 1000u : n - 1u];
+            free(all);
         }
-        qsort(all, (size_t)n, sizeof(uint64_t), cmp_u64);
-        out->p50_ns  = all[(n * 50u) / 100u];
-        out->p99_ns  = all[(n * 99u) / 100u];
-        out->p999_ns = all[n >= 1000u ? (n * 999u) / 1000u : n - 1u];
-        free(all);
+        /* a failed alloc leaves the percentiles at 0; the cell is still
+         * counted and valid-flagged by the driver, just without tails */
     }
     /* ops/s comes from the driver-measured wall time set below */
     out->ops_per_s = out->wall_s > 0.0 ? (double)total_ops / out->wall_s : 0.0;

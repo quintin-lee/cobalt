@@ -28,7 +28,6 @@
 #include <sys/prctl.h>
 #endif
 #else
-#include <process.h>
 #include <windows.h>
 #endif
 
@@ -1397,12 +1396,9 @@ static void on_ev_channel_msg(
     }
 }
 
-static void on_ev_safety_timer(uint64_t timer_id, void *user_data)
-{
-    (void)timer_id;
-    cobalt_eventloop_t *loop = (cobalt_eventloop_t *)user_data;
-    cobalt_eventloop_stop(loop);
-}
+/* Forward declaration: the definition lives in the platform-shared section
+ * (the Windows CreateProcess event-loop test uses it too). */
+static void on_ev_safety_timer(uint64_t timer_id, void *user_data);
 
 static void test_channel_eventloop_integration(void)
 {
@@ -1714,6 +1710,16 @@ static void on_fork_ev_msg(
     if (ctx->count >= ctx->expected_count) {
         cobalt_eventloop_stop(ctx->loop);
     }
+}
+
+/* Eventloop safety timer shared by the POSIX fork test and the Windows
+ * CreateProcess test: force-stops the loop so a stalled drain can never
+ * block the suite. */
+static void on_ev_safety_timer(uint64_t timer_id, void *user_data)
+{
+    (void)timer_id;
+    cobalt_eventloop_t *loop = (cobalt_eventloop_t *)user_data;
+    cobalt_eventloop_stop(loop);
 }
 
 #ifndef _WIN32
