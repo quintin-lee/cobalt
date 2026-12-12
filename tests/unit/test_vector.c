@@ -486,6 +486,7 @@ void test_vector_allocator_failure(void)
 
     vec = cobalt_vector_create_with_allocator(4, &mock_allocator);
     TEST_ASSERT(vec == NULL);
+    TEST_ASSERT(mock_alloc_count >= 1);
     printf("  Create with failing allocator: OK\n");
 
     /* Push with failing realloc */
@@ -494,6 +495,7 @@ void test_vector_allocator_failure(void)
     mock_offset      = 0;
     vec              = cobalt_vector_create_with_allocator(2, &mock_allocator);
     TEST_ASSERT(vec != NULL);
+    TEST_ASSERT(mock_alloc_count >= 1);
 
     int val = 42;
     TEST_ASSERT(cobalt_vector_push(vec, &val) == 0);
@@ -539,6 +541,7 @@ void test_vector_allocator_failure(void)
 
     mock_free_all();
     cobalt_vector_destroy(vec);
+    TEST_ASSERT(mock_free_count >= 1);
     printf("  Vector allocator failure test passed\n");
 }
 

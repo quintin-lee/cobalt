@@ -571,6 +571,7 @@ void test_hashmap_allocator_failure(void)
 
     cobalt_hashmap_t *map = cobalt_hashmap_create_with_allocator(4, &mock_allocator);
     TEST_ASSERT(map == NULL);
+    TEST_ASSERT(mock_alloc_count >= 1); /* failed alloc must still be counted */
     printf("  Create with failing allocator: OK\n");
 
     mock_fail_next   = 0;
@@ -578,6 +579,7 @@ void test_hashmap_allocator_failure(void)
     mock_offset      = 0;
     map              = cobalt_hashmap_create_with_allocator(4, &mock_allocator);
     TEST_ASSERT(map != NULL);
+    TEST_ASSERT(mock_alloc_count >= 1);
 
     int val        = 42;
     mock_fail_next = 1;
@@ -587,6 +589,7 @@ void test_hashmap_allocator_failure(void)
 
     mock_free_all();
     cobalt_hashmap_destroy(map);
+    TEST_ASSERT(mock_free_count >= 1); /* internal allocations must be freed */
     printf("  Allocator failure test passed\n");
 }
 

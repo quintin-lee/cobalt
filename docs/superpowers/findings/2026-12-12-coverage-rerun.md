@@ -52,3 +52,37 @@ Methodology: lcov capture（`--rc branch_coverage=1 --ignore-errors negative`）
    regex/json_sax → Task 6 fuzz；lfhashmap → Task 4/5 回收对比。
 3. 70% 以下模块（shm_channel/json_sax/notifier/shm/json）建议在下一个覆盖补强批次中
    各补 3-5 个定向用例，把整体行覆盖推进至 92%+。
+
+## Task 2 — Sanitizer 三件套重跑（2026-12-12）
+
+三个构建目录全部 reconfigure/build/ctest 通过，**无新增 UB、leak、race**：
+
+| Sanitizer | 构建目录 / 配置 | ctest 结果 | 耗时 | 新 warning |
+|-----------|-----------------|-----------|------|-----------|
+| ASan (+LSan) | `build-asan`，`-DCOBALT_RUN_ASAN=ON`（gcc，新建目录） | 64/64 通过 | 115s | 无 leak / error |
+| UBSan | `build-ubsan`，clang + `-fsanitize=undefined -g` | 64/64 通过 | 116s | 0 条 runtime error |
+| TSan | `build-tsan`，`-DCOBALT_RUN_TSAN=ON` | 64/64 通过 | 423s | 0 条 ThreadSanitizer warning |
+
+### 修复项：clang `-Werror` 下测试计数器全局变量"只写不读"
+
+UBSan 构建（clang + `-Wall -Wextra -Werror`）编译失败：clang 的
+`-Wunused-but-set-global` 报告 `mock_alloc_count` / `mock_free_count` 被赋值但从未读取。
+gcc 不检查全局变量的该情形，所以主构建与 ASan 构建（gcc）不受影响。
+
+修复方式（而非关闭 warning）：在测试中加入对计数器的**有意义断言**，使其既被读取
+又具备行为意义：
+
+- `tests/unit/test_hashmap.c`：`test_hashmap_allocator_failure` 中，
+  失败 create 后 `TEST_ASSERT(mock_alloc_count >= 1)`；成功 create 后 `>= 1`；
+  `mock_free_all()` + `destroy` 后 `TEST_ASSERT(mock_free_count >= 1)`。
+- `tests/unit/test_vector.c`：`test_vector_allocator_failure` 中同模式
+  （失败 create 后 / 成功 create 后读 alloc 计数，末尾 cleanup 后读 free 计数）。
+
+`tests/unit/test_allocator_inject.c` 已通过 `TEST_ASSERT(mock_alloc_count >= 0)` 读取
+计数器（可编译通过），未改动。
+
+## Task 2 — Recommendation
+
+1. 三个 sanitizer 全绿，当前 master（IPC 层合入后）无内存 / UB / 竞态回归，可发布。
+2. clang 严格度差异（`-Wunused-but-set-global` 对全局变量）建议记入 CI 文档：
+   macOS/clang 侧编译测试代码时需保证 mock 计数器有读取点。
