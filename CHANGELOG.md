@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.8.0 (2026-12-12) — Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & Concurrency Hardening
+
 ### Added
 - **Layer 4 Lock-Free Concurrent Split-Ordered Hashmap (`cobalt/container/lfhashmap.h`)**:
   - 100% lock-free concurrent extensible hashmap (`cobalt_lfhashmap_t`) implementing the Split-Ordered List algorithm (Shalev & Shavit 2006).

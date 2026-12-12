@@ -210,7 +210,7 @@ Available via popular package managers:
 | Manager | Command |
 |---------|---------|
 | vcpkg | `vcpkg install cobalt` |
-| Conan | `conan install --requires=cobalt/2.7.0` |
+| Conan | `conan install --requires=cobalt/2.8.0` |
 | pkg-config | `pkg-config --cflags --libs cobalt` |
 
 ## Performance

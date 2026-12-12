@@ -1,4 +1,4 @@
-# Cobalt C Framework v2.7.0 - Implementation Summary
+# Cobalt C Framework v2.8.0 - Implementation Summary
 
 ## Project Overview
 
@@ -143,7 +143,7 @@ Supports:
 
 ## Version
 
-Tagged as **v2.7.0** - Lock-Free SkipList, 3-Epoch EBR Engine & Linear Pike VM Regex Engine
+Tagged as **v2.8.0** - Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & Concurrency Hardening
 
 ## Phase 3 Updates
 
