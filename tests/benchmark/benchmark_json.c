@@ -134,8 +134,8 @@ int main(void)
     const int dom_iters = 500;
     start               = current_time_ms();
     for (int i = 0; i < dom_iters; i++) {
-        json_node_t *root = json_parse(doc);
-        json_destroy(root);
+        json_node_t *root = cobalt_json_parse(doc);
+        cobalt_json_destroy(root);
     }
     double elapsed_dom   = current_time_ms() - start;
     double total_dom_mb  = doc_mb * dom_iters;
@@ -151,7 +151,7 @@ int main(void)
     cobalt_arena_t *arena = cobalt_arena_create(64 * 1024);
     start                 = current_time_ms();
     for (int i = 0; i < dom_iters; i++) {
-        json_node_t *root = json_parse_with_arena(doc, arena);
+        json_node_t *root = cobalt_json_parse_with_arena(doc, arena);
         (void)root;
         cobalt_arena_reset(arena);
     }
@@ -166,18 +166,18 @@ int main(void)
            elapsed_arena_dom);
 
     /* Test 4: Serialization */
-    json_node_t *sample_tree = json_parse(doc);
+    json_node_t *sample_tree = cobalt_json_parse(doc);
     const int    ser_iters   = 500;
     start                    = current_time_ms();
     for (int i = 0; i < ser_iters; i++) {
-        char *str = json_serialize(sample_tree);
+        char *str = cobalt_json_serialize(sample_tree);
         free(str);
     }
     double elapsed_ser   = current_time_ms() - start;
     double total_ser_mb  = doc_mb * ser_iters;
     double ser_mb_per_s  = total_ser_mb / (elapsed_ser / 1000.0);
     double ser_ops_per_s = (double)ser_iters / (elapsed_ser / 1000.0);
-    json_destroy(sample_tree);
+    cobalt_json_destroy(sample_tree);
     printf("4. Optimized Serializer:\n");
     printf("   Throughput: %.2f MB/s (%.1f ops/sec, total %.2f ms)\n\n",
            ser_mb_per_s,

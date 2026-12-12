@@ -60,20 +60,20 @@ Cobalt is a comprehensive C11 framework providing object-oriented capabilities, 
 | L7b | Runtime | error.c, error_stack.c, logger.c | ✅ Complete |
 | L6 | Object | object.c, class.c, interface.c | ✅ Complete |
 | L5 | Interface | sequence.h, map.h, iterator.h | ✅ Complete |
-| L4 | Containers | vector.c, list.c, hashmap.c, treemap.c, stack.c, queue.c, set.c, deque.c, buffer.c, lfqueue.c, lfskiplist.c, shm_ring.c | ✅ Complete |
+| L4 | Containers | vector.c, list.c, hashmap.c, lfhashmap.c, treemap.c, stack.c, queue.c, set.c, deque.c, buffer.c, lfqueue.c, lfskiplist.c, shm_ring.c | ✅ Complete |
 | L3 | Algorithms | sort.c, functional.c, stream.c, regex.c | ✅ Complete |
 | L2 | Modules | json.c, json_parse.c, json_serialize.c, json_sax.c, threadpool.c, eventloop.c, parallel_sort.c, taskgraph.c, shm_channel.c | ✅ Complete |
 
 ## Code Statistics
 
-- **Header files**: 49 (`include/cobalt/**/*.h`)
+- **Header files**: 50 (`include/cobalt/**/*.h`)
 - **Source files**: 48 (`src/**/*.c`)
-- **Unit test files**: 45 (`tests/unit/test_*.c`)
-- **Benchmark files**: 19 (`tests/benchmark/*.c`)
+- **Unit test files**: 46 (`tests/unit/test_*.c`)
+- **Benchmark files**: 20 (`tests/benchmark/*.c`)
 - **Example files**: 17 (`examples/*.c`)
 - **Total lines of code (src + include)**: ~26,200
-- **Git commits**: 470+
-- **CTest targets passing**: 61/61 (100%: 44 unit suites + 17 benchmarks)
+- **Git commits**: 588
+- **CTest targets passing**: 64/64 (100%: 46 unit suites + 18 benchmarks)
 
 ## Key Features
 
@@ -103,16 +103,16 @@ cd build
 ctest --output-on-failure
 ```
 
-All 61 CTest targets pass (100%): 44 unit suites + 17 benchmarks:
+All 64 CTest targets pass (100%): 46 unit suites + 18 benchmarks:
 - ✅ platform, atomic, allocator, arena, pool, slab, ebr
 - ✅ error, error_stack, logger, object, class, interface
 - ✅ vector, list, hashmap, treemap, string, functional, stream, regex, set, deque
 - ✅ json, json_sax, eventloop, stack, queue, lfqueue, lfskiplist, threadsafewrapper
 - ✅ sequence, iterator, map, thread, platform_utils, abi, shm
-- ✅ allocator_inject, thread_safety, threadpool, buffer, parallel_sort, taskgraph
+- ✅ allocator_inject, thread_safety, threadpool, buffer, parallel_sort, taskgraph, lfhashmap
 - ✅ bench_vector, bench_hashmap, bench_treemap, bench_set, bench_deque, bench_lfqueue
 - ✅ bench_threadsafewrapper, bench_json, bench_sort, bench_threadpool, bench_eventloop
-- ✅ bench_parallel_sort, bench_taskgraph, bench_regex, bench_lfskiplist, bench_shm, bench_runner
+- ✅ bench_parallel_sort, bench_taskgraph, bench_regex, bench_lfskiplist, bench_shm, bench_lfhashmap, bench_runner
 
 ## Documentation
 

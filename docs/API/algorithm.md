@@ -113,18 +113,18 @@ Removes consecutive duplicate elements from a pre-sorted range.
 ### Predicate Helpers
 
 ```c
-int predicate_equal(const void *a, const void *b, compare_func_t comp);
-int predicate_not_equal(const void *a, const void *b, compare_func_t comp);
-int predicate_null(const void *item);
-int predicate_nonnull(const void *item);
+int cobalt_predicate_equal(const void *a, const void *b, compare_func_t comp);
+int cobalt_predicate_not_equal(const void *a, const void *b, compare_func_t comp);
+int cobalt_predicate_null(const void *item);
+int cobalt_predicate_nonnull(const void *item);
 ```
 
 | Function | Returns true (1) when |
 |----------|-----------------------|
-| `predicate_equal` | `comp(a, b) == 0` (safely handles NULL pointers) |
-| `predicate_not_equal` | `comp(a, b) != 0` |
-| `predicate_null` | `item == NULL` |
-| `predicate_nonnull` | `item != NULL` |
+| `cobalt_predicate_equal` | `comp(a, b) == 0` (safely handles NULL pointers) |
+| `cobalt_predicate_not_equal` | `comp(a, b) != 0` |
+| `cobalt_predicate_null` | `item == NULL` |
+| `cobalt_predicate_nonnull` | `item != NULL` |
 
 ### Search & Traversal
 

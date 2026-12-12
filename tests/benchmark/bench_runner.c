@@ -205,8 +205,8 @@ static void bench_json_sax(void)
 static void bench_json_dom(void)
 {
     for (int i = 0; i < 20000; i++) {
-        json_node_t *node = json_parse(g_bench_json_sample);
-        json_destroy(node);
+        json_node_t *node = cobalt_json_parse(g_bench_json_sample);
+        cobalt_json_destroy(node);
     }
 }
 

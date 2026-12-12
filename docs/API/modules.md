@@ -42,9 +42,9 @@ struct json_node {
 ### Core Operations
 
 ```c
-json_node_t *json_parse(const char *text);
-char        *json_serialize(json_node_t *node);
-void         json_destroy(json_node_t *node);
+json_node_t *cobalt_json_parse(const char *text);
+char        *cobalt_json_serialize(json_node_t *node);
+void         cobalt_json_destroy(json_node_t *node);
 
 /* Allocator-injectable variants */
 json_node_t *json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc);
@@ -54,21 +54,21 @@ void         json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *allo
 
 | Function | Behavior |
 |:---|:---|
-| `json_parse` | Parses JSON string into a node tree using system allocator. Returns NULL on syntax error. |
+| `cobalt_json_parse` | Parses JSON string into a node tree using system allocator. Returns NULL on syntax error. |
 | `json_parse_with_alloc` | Parses JSON string using caller-supplied allocator. |
-| `json_serialize` | Serializes node tree into a heap-allocated JSON string (caller must `free`). |
+| `cobalt_json_serialize` | Serializes node tree into a heap-allocated JSON string (caller must `free`). |
 | `json_serialize_with_alloc` | Serializes node tree; returned buffer must be freed with `alloc->free`. |
-| `json_destroy` | Recursively frees all nodes, strings, and keys. Safe to pass NULL. |
+| `cobalt_json_destroy` | Recursively frees all nodes, strings, and keys. Safe to pass NULL. |
 
 ### Navigation & Value Accessors
 
 ```c
-json_node_t *json_tree_get_child(json_node_t *parent, const char *key);
-double       json_get_number(json_node_t *node);
-const char  *json_get_string(json_node_t *node);
-int          json_is_null(json_node_t *node);
-int          json_is_object(json_node_t *node);
-int          json_is_array(json_node_t *node);
+json_node_t *cobalt_json_tree_get_child(json_node_t *parent, const char *key);
+double       cobalt_json_get_number(json_node_t *node);
+const char  *cobalt_json_get_string(json_node_t *node);
+int          cobalt_json_is_null(json_node_t *node);
+int          cobalt_json_is_object(json_node_t *node);
+int          cobalt_json_is_array(json_node_t *node);
 ```
 
 ---

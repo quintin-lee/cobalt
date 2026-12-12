@@ -55,7 +55,7 @@ typedef void *(*fold_func_t)(void *accumulator, const void *item, void *user_dat
  * @param comp  Comparison function
  * @return Non-zero if equal, zero otherwise
  */
-int predicate_equal(const void *a, const void *b, compare_func_t comp);
+int cobalt_predicate_equal(const void *a, const void *b, compare_func_t comp);
 
 /**
  * @brief Predicate: two items are not equal
@@ -64,21 +64,21 @@ int predicate_equal(const void *a, const void *b, compare_func_t comp);
  * @param comp  Comparison function
  * @return Non-zero if not equal, zero otherwise
  */
-int predicate_not_equal(const void *a, const void *b, compare_func_t comp);
+int cobalt_predicate_not_equal(const void *a, const void *b, compare_func_t comp);
 
 /**
  * @brief Predicate: item is NULL
  * @param item Item to test
  * @return Non-zero if NULL, zero otherwise
  */
-int predicate_null(const void *item);
+int cobalt_predicate_null(const void *item);
 
 /**
  * @brief Predicate: item is non-NULL
  * @param item Item to test
  * @return Non-zero if non-NULL, zero otherwise
  */
-int predicate_nonnull(const void *item);
+int cobalt_predicate_nonnull(const void *item);
 
 /* -----------------------------------------------------------------------------
  *  Generic search and traversal algorithms

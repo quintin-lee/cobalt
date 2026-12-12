@@ -173,10 +173,10 @@ Common predicate functions defined in `functional.h`:
 
 | Predicate | Condition |
 |-----------|-----------|
-| `predicate_equal(a, b, comp)` | Returns 1 if `comp(a, b) == 0`, handling NULL pointers safely. |
-| `predicate_not_equal(a, b, comp)` | Returns 1 if `comp(a, b) != 0`. |
-| `predicate_null(item)` | Returns 1 if `item == NULL`. |
-| `predicate_nonnull(item)` | Returns 1 if `item != NULL`. |
+| `cobalt_predicate_equal(a, b, comp)` | Returns 1 if `comp(a, b) == 0`, handling NULL pointers safely. |
+| `cobalt_predicate_not_equal(a, b, comp)` | Returns 1 if `comp(a, b) != 0`. |
+| `cobalt_predicate_null(item)` | Returns 1 if `item == NULL`. |
+| `cobalt_predicate_nonnull(item)` | Returns 1 if `item != NULL`. |
 
 ---
 

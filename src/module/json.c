@@ -33,7 +33,7 @@
  * @param node Pointer to the JSON node (may be NULL)
  * @return The numeric value, or 0.0 if the node is NULL or not a number
  */
-double json_get_number(json_node_t *node)
+double cobalt_json_get_number(json_node_t *node)
 {
     if (node && node->type == JSON_NUMBER) {
         return node->value.number;
@@ -51,7 +51,7 @@ double json_get_number(json_node_t *node)
  * @param node Pointer to the JSON node (may be NULL)
  * @return The string value, or "" if the node is NULL or not a string
  */
-const char *json_get_string(json_node_t *node)
+const char *cobalt_json_get_string(json_node_t *node)
 {
     if (node && node->type == JSON_STRING && node->value.string) {
         return node->value.string;
@@ -65,7 +65,7 @@ const char *json_get_string(json_node_t *node)
  * @param node Pointer to the JSON node (may be NULL)
  * @return Non-zero if the node is JSON_NULL, 0 otherwise
  */
-int json_is_null(json_node_t *node)
+int cobalt_json_is_null(json_node_t *node)
 {
     return node && node->type == JSON_NULL;
 }
@@ -76,7 +76,7 @@ int json_is_null(json_node_t *node)
  * @param node Pointer to the JSON node (may be NULL)
  * @return Non-zero if the node is JSON_OBJECT, 0 otherwise
  */
-int json_is_object(json_node_t *node)
+int cobalt_json_is_object(json_node_t *node)
 {
     return node && node->type == JSON_OBJECT;
 }
@@ -87,7 +87,7 @@ int json_is_object(json_node_t *node)
  * @param node Pointer to the JSON node (may be NULL)
  * @return Non-zero if the node is JSON_ARRAY, 0 otherwise
  */
-int json_is_array(json_node_t *node)
+int cobalt_json_is_array(json_node_t *node)
 {
     return node && node->type == JSON_ARRAY;
 }
@@ -112,7 +112,7 @@ int json_is_array(json_node_t *node)
  * @param key    Null-terminated key string to search for
  * @return Pointer to the value node associated with `key`, or NULL if not found
  */
-json_node_t *json_tree_get_child(json_node_t *parent, const char *key)
+json_node_t *cobalt_json_tree_get_child(json_node_t *parent, const char *key)
 {
     if (!parent || !key || parent->type != JSON_OBJECT) {
         return NULL;
@@ -157,7 +157,7 @@ json_node_t *json_tree_get_child(json_node_t *parent, const char *key)
  *          This function is safe to call with NULL. After destruction, all pointers
  *          into the freed tree become dangling — callers should discard them.
  */
-void json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc)
+void cobalt_json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc)
 {
     if (!node) {
         return;
@@ -179,7 +179,7 @@ void json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc)
         json_node_t *curr = node->child;
         while (curr) {
             json_node_t *next = curr->next;
-            json_destroy_with_alloc(curr, alloc);
+            cobalt_json_destroy_with_alloc(curr, alloc);
             curr = next;
         }
         node->child = NULL;
@@ -227,9 +227,9 @@ void json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc)
 
 /**
  * @brief Destroy a JSON node tree allocated with the system allocator
- * @param node JSON node to destroy (see json_destroy_with_alloc)
+ * @param node JSON node to destroy (see cobalt_json_destroy_with_alloc)
  */
-void json_destroy(json_node_t *node)
+void cobalt_json_destroy(json_node_t *node)
 {
-    json_destroy_with_alloc(node, NULL);
+    cobalt_json_destroy_with_alloc(node, NULL);
 }

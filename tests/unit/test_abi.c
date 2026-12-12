@@ -129,9 +129,9 @@ void test_abi_json_symbols(void)
 {
     printf("Testing JSON ABI symbols...\n");
     const char  *json = "{\"a\":1}";
-    json_node_t *node = json_parse(json);
+    json_node_t *node = cobalt_json_parse(json);
     TEST_ASSERT(node != NULL);
-    json_destroy(node);
+    cobalt_json_destroy(node);
     printf("  JSON: OK\n");
 }
 

@@ -52,7 +52,7 @@ typedef struct json_node json_node_t;
  * @param text Null-terminated JSON formatted text
  * @return Returns the root node of the parsed JSON node tree on success, NULL on failure
  */
-json_node_t *json_parse(const char *text);
+json_node_t *cobalt_json_parse(const char *text);
 
 /**
  * @brief Serialize a JSON node tree to a string
@@ -60,13 +60,13 @@ json_node_t *json_parse(const char *text);
  * @return Returns a dynamically allocated JSON string on success (caller must free manually), NULL
  * or string of empty object on failure
  */
-char *json_serialize(json_node_t *node);
+char *cobalt_json_serialize(json_node_t *node);
 
 /**
  * @brief Destroy a JSON node tree and free its occupied memory
  * @param node JSON node to destroy
  */
-void json_destroy(json_node_t *node);
+void cobalt_json_destroy(json_node_t *node);
 
 /* -----------------------------------------------------------------------------
  *  Allocator-aware variants
@@ -77,10 +77,10 @@ void json_destroy(json_node_t *node);
  * @param text Null-terminated JSON formatted text
  * @param alloc Allocator for all node and string memory; NULL selects the system allocator
  * @return Returns the root node of the parsed JSON node tree on success, NULL on failure
- * @note A tree built with @p alloc MUST be released with json_destroy_with_alloc
+ * @note A tree built with @p alloc MUST be released with cobalt_json_destroy_with_alloc
  *       using the same allocator. Mixing allocators is undefined behavior.
  */
-json_node_t *json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc);
+json_node_t *cobalt_json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc);
 
 /**
  * @brief Serialize a JSON node tree to a string using a custom allocator
@@ -90,32 +90,27 @@ json_node_t *json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc);
  *         cobalt_allocator_free using the same allocator), NULL or string of
  *         empty object on failure
  */
-char *json_serialize_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
+char *cobalt_json_serialize_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
 
 /**
  * @brief Destroy a JSON node tree using a custom allocator
  * @param node JSON node to destroy
  * @param alloc Allocator the tree was built with; NULL selects the system allocator
  */
-void json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
+void cobalt_json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
 
 /**
  * @brief Parse a JSON string using a caller-provided memory arena
  * @param text Null-terminated JSON formatted text
  * @param arena Backing memory arena (must not be NULL)
  * @return Returns the root node of the parsed JSON node tree on success, NULL on failure
- * @note The tree's lifetime is tied to @p arena. Calling json_destroy(node) will NOT
+ * @note The tree's lifetime is tied to @p arena. Calling cobalt_json_destroy(node) will NOT
  *       destroy @p arena, allowing callers to reset and reuse the arena across parses.
- */
-json_node_t *json_parse_with_arena(const char *text, cobalt_arena_t *arena);
-
-/**
- * @brief Canonical framework alias for json_parse_with_arena
  */
 json_node_t *cobalt_json_parse_with_arena(const char *text, cobalt_arena_t *arena);
 
 /* -----------------------------------------------------------------------------
- *  JSON Query Helper Functions
+ * JSON Query Helper Functions
  * -------------------------------------------------------------------------- */
 
 /**
@@ -125,7 +120,7 @@ json_node_t *cobalt_json_parse_with_arena(const char *text, cobalt_arena_t *aren
  * @return Pointer to the value node corresponding to the matching key, or NULL if not found or
  * parent is not an object
  */
-json_node_t *json_tree_get_child(json_node_t *parent, const char *key);
+json_node_t *cobalt_json_tree_get_child(json_node_t *parent, const char *key);
 
 /* -----------------------------------------------------------------------------
  *  JSON Value Reading Helper Functions
@@ -136,35 +131,35 @@ json_node_t *json_tree_get_child(json_node_t *parent, const char *key);
  * @param node JSON node
  * @return The numeric value of the node, or 0.0 if not a number type
  */
-double json_get_number(json_node_t *node);
+double cobalt_json_get_number(json_node_t *node);
 
 /**
  * @brief Get the value of a string node
  * @param node JSON node
  * @return Pointer to the string content of the node, or empty string "" if not a string type
  */
-const char *json_get_string(json_node_t *node);
+const char *cobalt_json_get_string(json_node_t *node);
 
 /**
  * @brief Check if the node is null
  * @param node JSON node
  * @return 1 if JSON_NULL type, 0 otherwise
  */
-int json_is_null(json_node_t *node);
+int cobalt_json_is_null(json_node_t *node);
 
 /**
  * @brief Check if the node is an object
  * @param node JSON node
  * @return 1 if JSON_OBJECT type, 0 otherwise
  */
-int json_is_object(json_node_t *node);
+int cobalt_json_is_object(json_node_t *node);
 
 /**
  * @brief Check if the node is an array
  * @param node JSON node
  * @return 1 if JSON_ARRAY type, 0 otherwise
  */
-int json_is_array(json_node_t *node);
+int cobalt_json_is_array(json_node_t *node);
 
 /** @} */
 

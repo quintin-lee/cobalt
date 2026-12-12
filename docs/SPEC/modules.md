@@ -45,13 +45,13 @@ struct json_node {
 
 | Function | Description |
 |----------|-------------|
-| `json_parse(text)` | Parse JSON string using system allocator |
+| `cobalt_json_parse(text)` | Parse JSON string using system allocator |
 | `json_parse_with_alloc(text, alloc)` | Parse JSON string using custom arena/pool allocator |
-| `json_serialize(node)` | Serialize node tree back into a formatted JSON string |
+| `cobalt_json_serialize(node)` | Serialize node tree back into a formatted JSON string |
 | `json_serialize_with_alloc(node, alloc)` | Serialize using custom allocator |
-| `json_destroy(node)` / `_with_alloc` | Recursively free the node tree and string keys |
-| `json_tree_get_child(parent, key)` | Lookup child node by key in $O(N)$ sibling walk |
-| `json_get_number(node)` / `json_get_string(node)` | Extract typed scalar values |
+| `cobalt_json_destroy(node)` / `_with_alloc` | Recursively free the node tree and string keys |
+| `cobalt_json_tree_get_child(parent, key)` | Lookup child node by key in $O(N)$ sibling walk |
+| `cobalt_json_get_number(node)` / `cobalt_json_get_string(node)` | Extract typed scalar values |
 
 ---
 
@@ -270,7 +270,7 @@ Reusable, event-driven Directed Acyclic Graph (DAG) task scheduler with Kahn cyc
 
 | Module / Component | Function / Type | Thread-Safety Guarantee |
 |--------------------|-----------------|-------------------------|
-| **JSON** | `json_parse`, `json_serialize`, `json_destroy` | **Reentrant**: Independent trees are thread-safe. Concurrent access to the same tree requires synchronization. |
+| **JSON** | `cobalt_json_parse`, `cobalt_json_serialize`, `cobalt_json_destroy` | **Reentrant**: Independent trees are thread-safe. Concurrent access to the same tree requires synchronization. |
 | **EventLoop** | `cobalt_eventloop_run`, `cobalt_eventloop_iteration` | **Single-Threaded**: Must only run on the loop's dedicated owner thread. |
 | **EventLoop** | `cobalt_eventloop_post` | **Thread-Safe**: Can be called concurrently by any thread at any time. |
 | **Stream** | `cobalt_stream_*` | **Single-Threaded**: Bound to the event loop's owner thread. |

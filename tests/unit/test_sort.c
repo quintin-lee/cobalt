@@ -616,10 +616,10 @@ void test_stable_sort_guards(void);
 void test_predicate_helpers(void)
 {
     printf("Testing predicate helpers...\n");
-    TEST_ASSERT(predicate_null(NULL) == 1);
-    TEST_ASSERT(predicate_null((void *)0x1234) == 0);
-    TEST_ASSERT(predicate_nonnull((void *)0x1234) == 1);
-    TEST_ASSERT(predicate_nonnull(NULL) == 0);
+    TEST_ASSERT(cobalt_predicate_null(NULL) == 1);
+    TEST_ASSERT(cobalt_predicate_null((void *)0x1234) == 0);
+    TEST_ASSERT(cobalt_predicate_nonnull((void *)0x1234) == 1);
+    TEST_ASSERT(cobalt_predicate_nonnull(NULL) == 0);
     printf("  predicates: OK\n");
 }
 

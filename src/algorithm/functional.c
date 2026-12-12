@@ -14,7 +14,7 @@
  * @param comp Comparator returning 0 for equal elements
  * @return Non-zero when equal, 0 otherwise
  */
-int predicate_equal(const void *a, const void *b, compare_func_t comp)
+int cobalt_predicate_equal(const void *a, const void *b, compare_func_t comp)
 {
     if (!a || !b) {
         return a == b;
@@ -30,9 +30,9 @@ int predicate_equal(const void *a, const void *b, compare_func_t comp)
  * @param comp Comparator returning 0 for equal elements
  * @return Non-zero when not equal, 0 otherwise
  */
-int predicate_not_equal(const void *a, const void *b, compare_func_t comp)
+int cobalt_predicate_not_equal(const void *a, const void *b, compare_func_t comp)
 {
-    return !predicate_equal(a, b, comp);
+    return !cobalt_predicate_equal(a, b, comp);
 }
 
 /**
@@ -41,7 +41,7 @@ int predicate_not_equal(const void *a, const void *b, compare_func_t comp)
  * @param item Element pointer to test
  * @return Non-zero when item is NULL, 0 otherwise
  */
-int predicate_null(const void *item)
+int cobalt_predicate_null(const void *item)
 {
     return item == NULL;
 }
@@ -52,7 +52,7 @@ int predicate_null(const void *item)
  * @param item Element pointer to test
  * @return Non-zero when item is not NULL, 0 otherwise
  */
-int predicate_nonnull(const void *item)
+int cobalt_predicate_nonnull(const void *item)
 {
     return item != NULL;
 }

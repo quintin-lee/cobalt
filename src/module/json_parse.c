@@ -1,5 +1,5 @@
 /**
- * @file json_parse.c
+ * @file cobalt_json_parse.c
  * @brief Implementation of the JSON parser
  * @note This file is typically included and compiled by json.c, not exposed separately.
  */
@@ -334,7 +334,7 @@ static json_node_t *json_parse_object(json_parse_ctx_t *ctx)
         if (!kv) {
             jfree(ctx, key);
             if (!ctx->arena) {
-                json_destroy_with_alloc(value, ctx->alloc);
+                cobalt_json_destroy_with_alloc(value, ctx->alloc);
             }
             break;
         }
@@ -530,7 +530,7 @@ static json_node_t *json_parse_value(json_parse_ctx_t *ctx)
  *  Public DOM Parsing Functions
  * -------------------------------------------------------------------------- */
 
-json_node_t *json_parse_with_arena(const char *text, cobalt_arena_t *arena)
+json_node_t *cobalt_json_parse_with_arena(const char *text, cobalt_arena_t *arena)
 {
     if (!text || !arena) {
         return NULL;
@@ -567,12 +567,7 @@ json_node_t *json_parse_with_arena(const char *text, cobalt_arena_t *arena)
     return root;
 }
 
-json_node_t *cobalt_json_parse_with_arena(const char *text, cobalt_arena_t *arena)
-{
-    return json_parse_with_arena(text, arena);
-}
-
-json_node_t *json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc)
+json_node_t *cobalt_json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc)
 {
     if (!text) {
         return NULL;
@@ -615,7 +610,7 @@ json_node_t *json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc)
     return root;
 }
 
-json_node_t *json_parse(const char *text)
+json_node_t *cobalt_json_parse(const char *text)
 {
-    return json_parse_with_alloc(text, NULL);
+    return cobalt_json_parse_with_alloc(text, NULL);
 }

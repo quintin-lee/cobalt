@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed
+- 🐛 **Exported-symbol prefix audit**: every public function now carries the `cobalt_` prefix, closing
+  the ABI-visibility gap where 17 symbols (`json_parse`, `json_serialize`, `json_destroy`,
+  `json_get_number`, `json_get_string`, `json_is_null`, `json_is_object`, `json_is_array`,
+  `json_tree_get_child`, `json_parse_with_alloc`, `json_parse_with_arena`,
+  `json_serialize_with_alloc`, `json_destroy_with_alloc`, `predicate_equal`,
+  `predicate_not_equal`, `predicate_null`, `predicate_nonnull`) were exported unprefixed and
+  therefore invisible to the `abi-check` job (which greps only `" T cobalt_"`). Renamed in place to
+  `cobalt_json_*` / `cobalt_predicate_*`; the old names were never recorded in the ABI snapshot, so
+  the rename removes no snapshot symbol. Docs (`docs/API/*`, `docs/SPEC/*`) updated to match.
+  File-static `json_*` helpers in `json_parse.c` are unchanged (linkage-internal).
+
 ## v2.8.0 (2026-12-12) — Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & Concurrency Hardening
 
 ### Added

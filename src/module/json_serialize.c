@@ -1,5 +1,5 @@
 /**
- * @file json_serialize.c
+ * @file cobalt_json_serialize.c
  * @brief Optimized implementation of the JSON serializer
  */
 #include "cobalt/memory/allocator.h"
@@ -223,7 +223,7 @@ static char *jstrdup(cobalt_allocator_t *alloc, const char *s)
     return dup;
 }
 
-char *json_serialize_with_alloc(json_node_t *node, cobalt_allocator_t *alloc)
+char *cobalt_json_serialize_with_alloc(json_node_t *node, cobalt_allocator_t *alloc)
 {
     if (!alloc) {
         alloc = cobalt_allocator_get_system();
@@ -259,7 +259,7 @@ char *json_serialize_with_alloc(json_node_t *node, cobalt_allocator_t *alloc)
     return b.data;
 }
 
-char *json_serialize(json_node_t *node)
+char *cobalt_json_serialize(json_node_t *node)
 {
-    return json_serialize_with_alloc(node, NULL);
+    return cobalt_json_serialize_with_alloc(node, NULL);
 }
