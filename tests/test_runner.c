@@ -133,8 +133,20 @@ static void run_filtered_test(const char *filter)
     exit(1);
 }
 
+#ifdef _WIN32
+/* Re-exec'd Windows IPC child role dispatcher (defined in tests/unit/test_shm.c).
+ * The parent test process re-spawns itself with a `--shm-child <role> ...` argv
+ * to run just the cross-process peer role, instead of the whole suite. */
+int cobalt_test_shm_child_main(int argc, char **argv);
+#endif
+
 int main(int argc, char *argv[])
 {
+#ifdef _WIN32
+    if (argc > 1 && strcmp(argv[1], "--shm-child") == 0) {
+        return cobalt_test_shm_child_main(argc - 2, argv + 2);
+    }
+#endif
     if (argc > 1 && strcmp(argv[1], "--filter") == 0 && argc > 2) {
         run_filtered_test(argv[2]);
     } else {
