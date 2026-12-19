@@ -12,6 +12,7 @@
 
 /* --- Platform and atomic operations --- */
 #include <cobalt/platform/atomic.h>
+#include <cobalt/platform/debug_assert.h>
 #include <cobalt/platform/platform.h>
 #include <cobalt/platform/thread.h>
 #include <cobalt/platform/utils.h>
@@ -19,6 +20,7 @@
 /* --- Memory management --- */
 #include <cobalt/memory/allocator.h>
 #include <cobalt/memory/arena.h>
+#include <cobalt/memory/checking_allocator.h>
 #include <cobalt/memory/ebr.h>
 
 /* --- Runtime and error handling --- */

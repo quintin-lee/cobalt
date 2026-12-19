@@ -9,6 +9,7 @@
 #include "cobalt/container/list.h"
 #include "cobalt/algorithm/sort.h"
 #include "cobalt/interface/iterator.h"
+#include "cobalt/platform/debug_assert.h"
 #include "cobalt/runtime/error.h"
 #include <stdlib.h>
 
@@ -304,11 +305,13 @@ void *cobalt_list_pop_back(cobalt_list_t *list)
  */
 void *cobalt_list_get(const cobalt_list_t *list, size_t index)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, list != NULL, "null list");
     if (!list) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return NULL;
     }
     const cobalt_list_t *impl = list;
+    COBALT_CHECK(COBALT_DEBUG_BOUNDS, index < impl->size, "index out of bounds");
     if (index >= impl->size) {
         cobalt_error_set(NULL, COBALT_ERROR_OUT_OF_BOUNDS);
         return NULL;

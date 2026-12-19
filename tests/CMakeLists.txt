@@ -23,6 +23,8 @@ endif()
 
 # Add individual test cases for CTest verification
 add_test(NAME test_platform COMMAND cobalt_test --filter platform)
+add_test(NAME test_debug_assert COMMAND cobalt_test --filter debug_assert)
+add_test(NAME test_checking_allocator COMMAND cobalt_test --filter checking_allocator)
 add_test(NAME test_atomic COMMAND cobalt_test --filter atomic)
 add_test(NAME test_allocator COMMAND cobalt_test --filter allocator)
 add_test(NAME test_arena COMMAND cobalt_test --filter arena)

@@ -1,4 +1,5 @@
 #include "cobalt/container/lfskiplist.h"
+#include "cobalt/platform/debug_assert.h"
 #include <stdalign.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -266,6 +267,7 @@ void cobalt_lfskiplist_destroy(cobalt_lfskiplist_t *sl)
 
 int cobalt_lfskiplist_insert(cobalt_lfskiplist_t *sl, void *key, void *value)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, sl != NULL && key != NULL, "null skiplist or key");
     if (!sl || !key) {
         return -2;
     }

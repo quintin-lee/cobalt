@@ -171,6 +171,60 @@ jobs:
         if: steps.tsan_test.outcome == 'failure'
         run: ctest --test-dir build-tsan --output-on-failure --timeout 120
 
+  # ---- Combined ASan + UBSan with trap-on-first-error ----
+  asan-ubsan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang ccache
+
+      - name: Configure with ASan+UBSan trap mode
+        run: |
+          cmake -B build-asanubsan \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+            -DCOBALT_RUN_TIDY=OFF \
+            -DCOBALT_RUN_FORMAT=OFF
+
+      - name: Build
+        run: cmake --build build-asanubsan --parallel
+
+      - name: Test with strict ASan options
+        run: ctest --test-dir build-asanubsan --output-on-failure --timeout 120
+        env:
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1:check_initialization_order=1
+
+  # ---- Fuzz regression (ASan+UBSan instrumented chaos mutations) ----
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang ccache
+
+      - name: Configure fuzz harnesses
+        run: |
+          cmake -B build-fuzz \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang \
+            -DCOBALT_BUILD_FUZZ=ON \
+            -DCOBALT_RUN_TIDY=OFF \
+            -DCOBALT_RUN_FORMAT=OFF
+
+      - name: Build fuzz harnesses
+        run: cmake --build build-fuzz --parallel
+
+      - name: Run seed corpora and chaos mutations
+        run: |
+          build-fuzz/tests/fuzz_json_dom --chaos 2000
+          build-fuzz/tests/fuzz_json_sax --chaos 2000
+          build-fuzz/tests/fuzz_regex --chaos 2000
+
   # ---- Cross-platform build & test ----
   macos:
     runs-on: macos-latest

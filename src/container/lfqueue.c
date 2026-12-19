@@ -8,6 +8,7 @@
 
 #include "cobalt/container/lfqueue.h"
 #include "cobalt/memory/allocator.h"
+#include "cobalt/platform/debug_assert.h"
 #include "cobalt/runtime/error.h"
 #include <stdalign.h>
 #include <stdatomic.h>
@@ -110,6 +111,7 @@ void cobalt_lfqueue_destroy(cobalt_lfqueue_t *queue)
 
 int cobalt_lfqueue_enqueue(cobalt_lfqueue_t *queue, void *data)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, queue != NULL, "null queue");
     if (!queue) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;
@@ -143,6 +145,8 @@ int cobalt_lfqueue_enqueue(cobalt_lfqueue_t *queue, void *data)
 
 int cobalt_lfqueue_dequeue(cobalt_lfqueue_t *queue, void **out_data)
 {
+    COBALT_CHECK(
+        COBALT_DEBUG_INVALID_ARG, queue != NULL && out_data != NULL, "null queue or out_data");
     if (!queue || !out_data) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;

@@ -10,6 +10,7 @@
 #include "cobalt/container/hashmap.h"
 #include "cobalt/interface/map.h"
 #include "cobalt/memory/allocator.h"
+#include "cobalt/platform/debug_assert.h"
 #include "cobalt/runtime/error.h"
 #include "cobalt/utils/string.h"
 #include <stdint.h>
@@ -532,6 +533,7 @@ void cobalt_hashmap_destroy(cobalt_hashmap_t *map)
 
 int cobalt_hashmap_put(cobalt_hashmap_t *map, const char *key, void *value)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, map != NULL && key != NULL, "null map or key");
     if (!map || !key) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;
@@ -578,6 +580,7 @@ int cobalt_hashmap_put(cobalt_hashmap_t *map, const char *key, void *value)
 
 int cobalt_hashmap_put_ext(cobalt_hashmap_t *map, const void *key, size_t key_len, void *value)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, map != NULL && key != NULL, "null map or key");
     if (!map || !key) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;
@@ -617,6 +620,7 @@ int cobalt_hashmap_put_ext(cobalt_hashmap_t *map, const void *key, size_t key_le
 
 void *cobalt_hashmap_get(const cobalt_hashmap_t *map, const char *key)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, map != NULL && key != NULL, "null map or key");
     if (!map || !key) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return NULL;
@@ -650,6 +654,7 @@ void *cobalt_hashmap_get_ext(const cobalt_hashmap_t *map, const void *key, size_
 
 int cobalt_hashmap_remove(cobalt_hashmap_t *map, const char *key)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, map != NULL && key != NULL, "null map or key");
     if (!map || !key) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;

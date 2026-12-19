@@ -3,6 +3,7 @@
  * @brief Lock-Free Concurrent Extensible Hashmap with Epoch-Based Reclamation
  */
 
+#include "cobalt/platform/debug_assert.h"
 #include "lfhashmap_internal.h"
 
 static _Thread_local tls_ebr_cache_t tl_ebr_cache = {0, NULL};
@@ -452,6 +453,7 @@ void cobalt_lfhashmap_destroy(cobalt_lfhashmap_t *map)
 
 int cobalt_lfhashmap_insert(cobalt_lfhashmap_t *map, void *key, void *value)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, map != NULL && key != NULL, "null map or key");
     if (!map || !key) {
         return COBALT_ERROR_INVALID_ARGUMENT;
     }

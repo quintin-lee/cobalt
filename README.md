@@ -117,7 +117,7 @@ target_link_libraries(myapp Cobalt::cobalt)
 
 ```bash
 cd build
-ctest --output-on-failure  # 46 unit suites + 18 benchmarks passing (100%)
+ctest --output-on-failure  # 48 unit suites + 18 benchmarks passing (100%)
 # or with verbose output
 ctest --verbose
 ```
@@ -180,9 +180,37 @@ cd build
 |--------|-------|
 | Total lines of code (src + include) | ~28,700 |
 | Git commits | 600+ |
-| CTest status | 64/64 passing (100%: 46 unit suites + 18 benchmarks) |
+| CTest status | 66/66 passing (100%: 48 unit suites + 18 benchmarks) |
 | Sanitizer status | Clean (ASan/LSan 0 leaks, 0 errors) |
 
+
+## Memory Safety Detection
+
+Cobalt layers several complementary memory-safety mechanisms:
+
+- **Debug runtime checks.** Debug builds define `COBALT_DEBUG`, activating
+  `COBALT_ASSERT` for internal invariants and `COBALT_CHECK` for bounds /
+  argument diagnostics. `COBALT_CHECK` reports without aborting and compiles
+  to nothing in Release, so hot paths stay free of extra branches.
+  Install `cobalt_debug_set_handler()` to route diagnostics into your logger.
+- **Hardened checking allocator.** `cobalt_checking_allocator_t` wraps the
+  system allocator with front/back canaries, a live-block registry (double
+  free / foreign pointer detection), header magic checks, poison-on-free, and
+  leak reports at destroy. It is a drop-in `cobalt_allocator_t` and can be
+  injected into any container. A violation handler lets tests observe
+  corruption without aborting.
+- **Compiler hardening.** `-fstack-protector-strong`, `-fno-strict-overflow`,
+  and (in optimized builds) `-D_FORTIFY_SOURCE=2`; optional
+  `COBALT_ENABLE_UBSAN=ON` traps on the first undefined behaviour.
+- **Sanitizers and fuzzing.** ASan, UBSan, TSan, a combined ASan+UBSan trap
+  build, Valgrind, and three ASan+UBSan fuzz harnesses with deterministic
+  chaos mutations. All are available via `scripts/verify.sh <action>` and
+  run as CI jobs.
+
+```bash
+./scripts/verify.sh -q asanubsan   # combined ASan + UBSan, trap on first error
+./scripts/verify.sh -q fuzz        # fuzz seed corpora + 2000 chaos mutations each
+```
 
 ## CI/CD
 
@@ -194,6 +222,8 @@ Continuous integration runs on every push to `master`:
 | **asan** | AddressSanitizer build with LSan suppressions for allocator-inject tests |
 | **ubsan** | UndefinedBehaviorSanitizer build |
 | **tsan** | ThreadSanitizer build for data race detection |
+| **asan-ubsan** | Combined ASan + UBSan trap mode with strict leak checks |
+| **fuzz** | ASan+UBSan fuzz harnesses with seed corpora and chaos mutations |
 | **valgrind** | Memory leak and error checking with Valgrind |
 | **bench** | Performance benchmark regression detection |
 | **coverage** | Code coverage reporting with lcov |

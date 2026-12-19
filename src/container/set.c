@@ -9,6 +9,7 @@
 #include "cobalt/container/hashmap.h"
 #include "cobalt/interface/map.h"
 #include "cobalt/memory/allocator.h"
+#include "cobalt/platform/debug_assert.h"
 #include "cobalt/runtime/error.h"
 #include "cobalt/utils/string.h"
 #include <stdlib.h>
@@ -270,6 +271,7 @@ void cobalt_set_destroy(cobalt_set_t *set)
  */
 int cobalt_set_insert(cobalt_set_t *set, void *item)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, set != NULL && item != NULL, "null set or item");
     if (!set || !item) {
         return -1;
     }

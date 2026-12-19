@@ -9,6 +9,7 @@
 #include "cobalt/container/vector.h"
 #include "cobalt/interface/iterator.h"
 #include "cobalt/memory/allocator.h"
+#include "cobalt/platform/debug_assert.h"
 #include "cobalt/runtime/error.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -217,6 +218,7 @@ void cobalt_vector_destroy(cobalt_vector_t *vec)
  */
 int cobalt_vector_push(cobalt_vector_t *vec, void *item)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, vec != NULL, "null vector");
     if (!vec) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;
@@ -232,11 +234,13 @@ int cobalt_vector_push(cobalt_vector_t *vec, void *item)
  */
 void *cobalt_vector_get(const cobalt_vector_t *vec, size_t index)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, vec != NULL, "null vector");
     if (!vec) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return NULL;
     }
     cobalt_vector_t *impl = (cobalt_vector_t *)vec;
+    COBALT_CHECK(COBALT_DEBUG_BOUNDS, index < impl->size, "index out of bounds");
     if (index >= impl->size) {
         cobalt_error_set(NULL, COBALT_ERROR_OUT_OF_BOUNDS);
         return NULL;
@@ -254,6 +258,9 @@ void *cobalt_vector_get_unchecked(const cobalt_vector_t *vec, size_t index)
  */
 int cobalt_vector_set(cobalt_vector_t *vec, size_t index, void *item)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, vec != NULL, "null vector");
+    COBALT_CHECK(
+        COBALT_DEBUG_BOUNDS, !vec || index < ((cobalt_vector_t *)vec)->size, "index out of bounds");
     if (!vec || index >= ((cobalt_vector_t *)vec)->size) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;
@@ -267,6 +274,8 @@ int cobalt_vector_set(cobalt_vector_t *vec, size_t index, void *item)
  */
 void cobalt_vector_remove_at(cobalt_vector_t *vec, size_t index)
 {
+    COBALT_CHECK(
+        COBALT_DEBUG_BOUNDS, !vec || index < ((cobalt_vector_t *)vec)->size, "index out of bounds");
     if (!vec || index >= ((cobalt_vector_t *)vec)->size) {
         return;
     }

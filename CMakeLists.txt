@@ -14,6 +14,29 @@ if(COBALT_STRICT_WARNINGS)
     add_compile_options(-Wall -Wextra -Werror)
 endif()
 
+# Memory-safety hardening for checked (Debug) builds. Stack canaries add a
+# prologue/epilogue check to functions with local arrays, which is measurable
+# on benchmark hot paths, so they are deliberately excluded from optimised
+# builds to keep the CI performance gate (<5% regression) meaningful.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    add_compile_options($<$<CONFIG:Debug>:-fstack-protector-strong>
+                        $<$<CONFIG:Debug>:-fno-strict-overflow>)
+endif()
+
+# Optional UBSan trap mode: aborts on the first UB instead of printing and
+# continuing, which makes it usable as a fast CI gate.
+if(COBALT_ENABLE_UBSAN)
+    add_compile_options(-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=undefined)
+endif()
+
+# Fuzz builds instrument the library as well as the harness targets, otherwise
+# ASan/UBSan would only observe accesses performed by the harness code.
+if(COBALT_BUILD_FUZZ AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 # Options
 option(COBALT_BUILD_TESTS "Build tests" ON)
 option(COBALT_BUILD_EXAMPLES "Build examples" ON)
@@ -23,6 +46,7 @@ option(COBALT_BUILD_COVERAGE "Build with coverage instrumentation" OFF)
 option(COBALT_COVERAGE_THRESHOLD "Minimum coverage percentage to pass (0 = no check)" 80)
 option(COBALT_RUN_ASAN "Build with AddressSanitizer" OFF)
 option(COBALT_RUN_TSAN "Build with ThreadSanitizer" OFF)
+option(COBALT_ENABLE_UBSAN "Build with UBSan and trap on the first undefined behavior" OFF)
 option(COBALT_BUILD_RESEARCH "Build research harnesses (tests/research, not in ctest/CI)" OFF)
 option(COBALT_BUILD_FUZZ "Build fuzz harnesses (tests/fuzz, ASan+UBSan, not in ctest/CI)" OFF)
 
@@ -73,11 +97,13 @@ set(SOURCES
     src/platform/thread.c
     src/platform/shm.c
     src/platform/notifier.c
+    src/platform/debug_assert.c
     src/memory/allocator.c
     src/memory/arena.c
     src/memory/pool.c
     src/memory/slab.c
     src/memory/ebr.c
+    src/memory/checking_allocator.c
     src/runtime/error.c
     src/runtime/error_stack.c
     src/runtime/logger.c
@@ -133,6 +159,9 @@ set(SOURCES
 
 # Main library
 add_library(cobalt ${SOURCES})
+# COBALT_DEBUG activates the runtime checks in debug_assert.h. It is PUBLIC so
+# tests and examples inherit the same checking level as the library itself.
+target_compile_definitions(cobalt PUBLIC $<$<CONFIG:Debug>:COBALT_DEBUG>)
 set_target_properties(cobalt PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}

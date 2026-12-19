@@ -7,7 +7,7 @@
  * prints its summary after the suite finishes. */
 TestResults g_test_results = {0, 0, 0};
 
-/* The 46 ctest modules map to 54 test files: eight files
+/* The 48 ctest modules map to 56 test files: eight files
  * (eventloop_advanced, json_extra, shm_channel, shm_fork, shm_ring, shm_win,
  * sort_advanced, threadsafewrapper_stress) hold helper suites that are
  * invoked from their parent module's entry point (e.g. test_eventloop(),
@@ -15,6 +15,8 @@ TestResults g_test_results = {0, 0, 0};
 
 void test_platform(void);
 void test_abi(void);
+void test_debug_assert(void);
+void test_checking_allocator(void);
 void test_allocator_inject(void);
 void test_thread_safety(void);
 void test_threadsafewrapper(void);
@@ -67,6 +69,8 @@ typedef struct {
 
 static const TestEntry test_registry[] = {
     {"platform", test_platform},
+    {"debug_assert", test_debug_assert},
+    {"checking_allocator", test_checking_allocator},
     {"atomic", test_atomic},
     {"allocator", test_allocator},
     {"allocator_inject", test_allocator_inject},

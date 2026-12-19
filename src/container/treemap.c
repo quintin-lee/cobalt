@@ -523,6 +523,7 @@ void cobalt_treemap_destroy(cobalt_treemap_t *map)
  */
 int cobalt_treemap_put(cobalt_treemap_t *map, const char *key, void *value)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, map != NULL && key != NULL, "null map or key");
     if (!map || !key) {
         return -1;
     }

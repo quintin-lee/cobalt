@@ -42,6 +42,8 @@ Actions (default: check):
   asan        Configure/build/test with AddressSanitizer in build-asan
   ubsan       Configure/build/test with UBSan in build-ubsan
   tsan        Configure/build/test with ThreadSanitizer in build-tsan
+  asanubsan   Configure/build/test with ASan+UBSan trap mode in build-asanubsan
+  fuzz        Build fuzz harnesses and run seed corpora + chaos mutations
   valgrind    Run valgrind leak/error check on build/tests/cobalt_test
   coverage    Configure/build/test with coverage and enforce threshold (build-cov)
   bench       Build Release in build-bench and compare against committed baseline
@@ -129,7 +131,7 @@ run_step() {
         if [ -f "$log" ]; then
             local keylines
             keylines=$(grep -nEi \
-                'error:|fatal error|CMake Error|undefined reference|collect2: error|assertion failed|runtime error|sanitizer|SUMMARY:|No tests were found|The following tests FAILED|Traceback|clang-format-violations' \
+                'error:|fatal error|CMake Error|undefined reference|collect2: error|assertion failed|runtime error|sanitizer|AddressSanitizer|UndefinedBehaviorSanitizer|LeakSanitizer|SUMMARY:|No tests were found|The following tests FAILED|Traceback|clang-format-violations' \
                 "$log" | head -n 20 || true)
             if [ -n "$keylines" ]; then
                 echo "----- key error lines ($name) -----" >&2
@@ -260,10 +262,38 @@ sanitizer_run() {
         ubsan) opts=(-DCMAKE_C_FLAGS="-fsanitize=undefined -g"
                      -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=undefined") ;;
         tsan) opts=(-DCOBALT_RUN_TSAN=ON) ;;
+        asanubsan)
+            opts=(-DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
+                  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined")
+            ;;
     esac
-    ensure_configured "$dir" "$type" "$comp" "${opts[@]}"
+    ensure_configured "$dir" "$type" "$comp" \
+        -DCOBALT_RUN_TIDY=OFF -DCOBALT_RUN_FORMAT=OFF "${opts[@]}"
     run_step "build:${dir}" cmake --build "$dir" --parallel "$JOBS"
-    run_ctest "$dir" 1
+    if [ "$kind" = "asan" ] || [ "$kind" = "asanubsan" ]; then
+        ASAN_OPTIONS="detect_leaks=1:strict_string_checks=1:check_initialization_order=1" \
+            run_ctest "$dir" 1
+    else
+        run_ctest "$dir" 1
+    fi
+}
+
+do_fuzz() {
+    local dir="build-fuzz"
+    ensure_configured "$dir" "Debug" "${SANITIZER_CC:-clang}" \
+        -DCOBALT_BUILD_FUZZ=ON -DCOBALT_RUN_TIDY=OFF -DCOBALT_RUN_FORMAT=OFF
+    run_step "build:${dir}" cmake --build "$dir" --parallel "$JOBS"
+    fuzz_impl() {
+        local target
+        # --chaos loads the committed seed corpus for each pipeline and then
+        # applies deterministic bit-flip mutations (see tests/fuzz/fuzz_chaos.h).
+        for target in fuzz_json_dom fuzz_json_sax fuzz_regex; do
+            [ -x "$dir/tests/$target" ] || return 1
+            "$dir/tests/$target" --chaos 2000 || return 1
+        done
+        return 0
+    }
+    run_step "fuzz" fuzz_impl
 }
 
 do_build() {
@@ -357,6 +387,8 @@ for action in "${ACTIONS[@]}"; do
         asan) sanitizer_run asan ;;
         ubsan) sanitizer_run ubsan ;;
         tsan) sanitizer_run tsan ;;
+        asanubsan) sanitizer_run asanubsan ;;
+        fuzz) do_fuzz ;;
         valgrind) do_valgrind ;;
         coverage) do_coverage ;;
         bench) do_bench ;;

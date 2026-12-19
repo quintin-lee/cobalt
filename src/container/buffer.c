@@ -9,6 +9,7 @@
 
 #include "cobalt/container/buffer.h"
 #include "cobalt/memory/allocator.h"
+#include "cobalt/platform/debug_assert.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -103,6 +104,9 @@ const char *cobalt_buffer_peek(const cobalt_buffer_t *buf)
 
 int cobalt_buffer_retrieve(cobalt_buffer_t *buf, size_t len)
 {
+    COBALT_CHECK(COBALT_DEBUG_BOUNDS,
+                 !buf || len <= cobalt_buffer_readable_bytes(buf),
+                 "retrieve length exceeds readable bytes");
     if (!buf || len > cobalt_buffer_readable_bytes(buf)) {
         return -1;
     }
@@ -125,6 +129,10 @@ void cobalt_buffer_retrieve_all(cobalt_buffer_t *buf)
 
 int cobalt_buffer_read(cobalt_buffer_t *buf, void *dst, size_t len)
 {
+    COBALT_CHECK(COBALT_DEBUG_INVALID_ARG, buf != NULL && dst != NULL, "null buffer or dst");
+    COBALT_CHECK(COBALT_DEBUG_BOUNDS,
+                 !buf || len <= cobalt_buffer_readable_bytes(buf),
+                 "read length exceeds readable bytes");
     if (!buf || !dst || len > cobalt_buffer_readable_bytes(buf)) {
         return -1;
     }
@@ -154,6 +162,7 @@ int cobalt_buffer_ensure_writable(cobalt_buffer_t *buf, size_t len)
     }
 
     /* Need geometric expansion */
+    COBALT_CHECK(COBALT_DEBUG_BOUNDS, len <= SIZE_MAX - buf->write_pos, "buffer length overflow");
     size_t new_cap = buf->capacity > SIZE_MAX / 2 ? SIZE_MAX : buf->capacity * 2;
     size_t needed  = buf->write_pos + len;
     if (new_cap < needed) {

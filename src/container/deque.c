@@ -9,6 +9,7 @@
 
 #include "cobalt/container/deque.h"
 #include "cobalt/interface/iterator.h"
+#include "cobalt/platform/debug_assert.h"
 #include "cobalt/runtime/error.h"
 #include <stdlib.h>
 
@@ -111,6 +112,7 @@ static void deque_remove_seq(cobalt_sequence_t *self, void *item)
 static void *deque_get_at_index_seq(cobalt_sequence_t *self, size_t index)
 {
     cobalt_deque_t *deque = (cobalt_deque_t *)self;
+    COBALT_CHECK(COBALT_DEBUG_BOUNDS, deque != NULL && index < deque->size, "index out of bounds");
     if (!deque || index >= deque->size) {
         return NULL;
     }
