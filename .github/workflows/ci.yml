@@ -46,6 +46,9 @@ jobs:
       - name: Format check
         run: cmake --build build --target format
 
+      - name: Line limit check
+        run: ./scripts/check_line_limits.sh
+
       - name: Test
         # --repeat until-pass:2 absorbs transient one-off stalls (EBR convoy,
         # runner load): a test that times out or fails on run 1 gets one retry

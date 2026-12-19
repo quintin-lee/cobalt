@@ -36,6 +36,7 @@ Actions (default: check):
   test        Build if needed, run full ctest suite (bench excluded unless --with-bench)
   unit        Build if needed, run unit tests only (ctest -E '^bench')
   format      Run clang-format --dry-run --Werror on src/**/*.c and include/**/*.h
+  lines       Enforce file line limit (default 800) on .c/.h under src/include/tests/examples
   tidy        Run clang-tidy (cmake --build <dir> --target tidy)
   abi         Build if needed; check exported symbol prefixes and count cobalt_* symbols
   asan        Configure/build/test with AddressSanitizer in build-asan
@@ -44,7 +45,7 @@ Actions (default: check):
   valgrind    Run valgrind leak/error check on build/tests/cobalt_test
   coverage    Configure/build/test with coverage and enforce threshold (build-cov)
   bench       Build Release in build-bench and compare against committed baseline
-  check       Fast local gate: format + build + unit + abi
+  check       Fast local gate: lines + format + build + unit + abi
 
 Options:
   -q, --quiet           Suppress command output; print one PASS line per step
@@ -268,6 +269,10 @@ do_format() {
     run_step "format" format_impl
 }
 
+do_lines() {
+    run_step "lines" "$ROOT/scripts/check_line_limits.sh"
+}
+
 do_tidy() {
     ensure_configured "$BUILD_DIR" "$BUILD_TYPE" "$COMPILER"
     run_step "tidy" cmake --build "$BUILD_DIR" --target tidy
@@ -316,6 +321,7 @@ do_bench() {
 }
 
 do_check() {
+    do_lines
     do_format
     do_build
     run_ctest "$BUILD_DIR" 1
@@ -329,6 +335,7 @@ for action in "${ACTIONS[@]}"; do
         test) do_test 0 ;;
         unit) do_test 1 ;;
         format) do_format ;;
+        lines) do_lines ;;
         tidy) do_tidy ;;
         abi) do_abi ;;
         asan) sanitizer_run asan ;;

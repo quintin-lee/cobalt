@@ -15,6 +15,10 @@
   File-static `json_*` helpers in `json_parse.c` are unchanged (linkage-internal).
 
 ### Added
+- **File line limit gate (`scripts/check_line_limits.sh`)**: every `.c`/`.h` under `src/`,
+  `include/`, `tests/`, and `examples/` is limited to 800 lines (override with
+  `COBALT_MAX_FILE_LINES`). Enforced by the `lines` action in `scripts/verify.sh`, the default
+  `check` gate, and the CI `build` job.
 - **Verification helper (`scripts/verify.sh`)**: unified build/test/format/tidy/ABI/sanitizer/
   coverage/bench actions with `-q` (one line per step) and `-qq` (silent on success) modes;
   full logs are written to `.verify-logs/` and only the failing step's tail is printed.
@@ -28,6 +32,11 @@
   `base` offset-0 static assert.
 - **Stronger ABI CI gate**: `abi-check` now snapshots all exported symbol kinds
   (`T/D/R/B/W/V`) and fails on any exported global symbol lacking the `cobalt_` prefix.
+- **Oversized files split**: `threadsafewrapper.c`, `regex.c`, `json_sax.c`, `shm_channel.c`,
+  `threadpool.c`, `lfhashmap.c`, `treemap.c`, `eventloop.c`, the large unit-test modules
+  (`test_shm.c`, `test_eventloop.c`, `test_threadsafewrapper.c`, `test_sort.c`, `test_json.c`),
+  and `tests/research/reclaim_compare.c` were decomposed into companion translation units and
+  private headers with no public API or ABI change.
 - **Docs**: documented the container ownership model and the void-returning interface error
   contract in `docs/API_STABILITY.md`.
 

@@ -38,15 +38,22 @@ Thank you for your interest in contributing to Cobalt!
 Use `scripts/verify.sh` for a low-noise local gate (full logs under `.verify-logs/`):
 
 ```bash
-./scripts/verify.sh -q check           # format + build + unit tests + ABI check
+./scripts/verify.sh -q check           # lines + format + build + unit tests + ABI check
 ./scripts/verify.sh -q build unit      # build and run unit tests only
-./scripts/verify.sh -q format tidy abi # static checks and symbol audit
+./scripts/verify.sh -q format lines tidy abi # style, size, static checks and symbol audit
 ./scripts/verify.sh -q asan            # sanitizer run (also: ubsan, tsan, valgrind)
 ./scripts/verify.sh -q coverage        # coverage build + threshold check
 ./scripts/verify.sh -qq check          # completely silent on success
 ```
 
 On failure the script prints the failing step's log path and last 40 lines (`--tail N` to tune).
+
+### File Size Limit
+
+Every `.c` and `.h` file under `src/`, `include/`, `tests/`, and `examples/` must stay at or below
+**800 lines**. Split oversized modules into focused files and shared private headers instead of
+growing a monolith. The gate runs in CI and locally via `./scripts/verify.sh -q lines`; override the
+threshold temporarily with `COBALT_MAX_FILE_LINES=<n> ./scripts/check_line_limits.sh`.
 
 ## Testing
 
