@@ -277,11 +277,17 @@ jobs:
             ${{ runner.os }}-ccache-
 
       - name: Configure (MinGW)
+        # clang-tidy's default target on Windows runners does not know POSIX
+        # types (ssize_t) or calls (clock_gettime, write) used by the portable
+        # code, even though MinGW compiles it fine. Static analysis runs on the
+        # Linux build jobs; keep the Windows job a pure compile+test gate.
         run: |
           mkdir build
           cmake -B build `
             -DCMAKE_BUILD_TYPE=${{matrix.build_type}} `
-            -DCMAKE_GENERATOR="MinGW Makefiles"
+            -DCMAKE_GENERATOR="MinGW Makefiles" `
+            -DCOBALT_RUN_TIDY=OFF `
+            -DCOBALT_RUN_FORMAT=OFF
 
       - name: Build
         run: cmake --build build --parallel
