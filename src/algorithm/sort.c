@@ -138,16 +138,12 @@ static size_t partition_impl(void               *base,
                              compare_func_t      compar,
                              cobalt_allocator_t *alloc)
 {
+    /* Partitioning is purely in-place and needs no auxiliary storage; the
+     * allocator is accepted only for API consistency with the other
+     * _with_alloc variants, so it is never actually used. */
+    (void)alloc;
     if (!base || nmemb == 0 || size == 0 || !compar || !pivot) {
         return 0;
-    }
-
-    void *track_buf = NULL;
-    if (alloc) {
-        track_buf = alloc->alloc(alloc, size);
-        if (!track_buf) {
-            return 0;
-        }
     }
 
     char  *arr   = (char *)base;
@@ -165,9 +161,6 @@ static size_t partition_impl(void               *base,
         }
     }
 
-    if (alloc) {
-        alloc->free(alloc, track_buf);
-    }
     return left;
 }
 
@@ -616,7 +609,10 @@ void cobalt_stable_sort_with_alloc(
  * @param pivot Pivot value that elements are compared against
  * @param compar Comparator establishing the element order
  * @return Index of the first element in the greater-or-equal partition, 0 on invalid input
- * @note Zero dynamic allocations; elements swapped in place
+ * @note Zero dynamic allocations; elements swapped in place.
+ *       @warning The pivot value must not alias an element inside @p base:
+ *       partitioning swaps elements, so a pivot pointer into the array may be
+ *       overwritten. Pass a copy of the value when pivoting on array content.
  */
 size_t
 cobalt_partition(void *base, size_t nmemb, size_t size, const void *pivot, compare_func_t compar)
@@ -631,10 +627,11 @@ cobalt_partition(void *base, size_t nmemb, size_t size, const void *pivot, compa
  * @param size Size of each element in bytes
  * @param pivot Pivot value that elements are compared against
  * @param compar Comparator establishing the element order
- * @param alloc Custom allocator (NULL performs zero dynamic allocations)
+ * @param alloc Custom allocator; accepted for API consistency only (partitioning
+ *         is in-place and performs zero dynamic allocations)
  * @return Index of the first element in the greater-or-equal partition, 0 on invalid input
- * @note Same behavior as cobalt_partition but with injectable allocator; passing NULL
- *       alloc performs zero dynamic allocations.
+ * @note Same partitioning semantics as cobalt_partition(); the allocator is
+ *       never used. The pivot must not alias an element inside @p base.
  */
 size_t cobalt_partition_with_alloc(void               *base,
                                    size_t              nmemb,

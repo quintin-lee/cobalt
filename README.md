@@ -117,14 +117,14 @@ target_link_libraries(myapp Cobalt::cobalt)
 
 ```bash
 cd build
-ctest --output-on-failure  # 45 unit suites + 18 benchmarks passing (100%)
+ctest --output-on-failure  # 46 unit suites + 18 benchmarks passing (100%)
 # or with verbose output
 ctest --verbose
 ```
 
 ## Examples
 
-The project includes 14 runnable examples covering all major features:
+The project includes 17 runnable examples covering all major features:
 
 | Example | Description | Layer |
 |---------|-------------|-------|
@@ -142,6 +142,9 @@ The project includes 14 runnable examples covering all major features:
 | `object_oriented` | Object creation, ref/unref lifecycle | L6 |
 | `memory_management` | Arena allocation patterns | L7a |
 | `advanced_usage` | Atomic operations, JSON, Event loop integration | L2-L8 |
+| `concurrent_demo` | Thread pool, atomics and lock-free container demos | L7b-L4 |
+| `error_stack_demo` | Structured error stack capture and reporting | L7b |
+| `map_demo` | Map interface iteration and lookup | L5 |
 
 ### Running examples
 
@@ -166,18 +169,18 @@ cd build
 
 | Category | Count |
 |----------|-------|
-| Source files (`src/**/*.c`) | 48 |
+| Source files (`src/**/*.c`) | 61 |
 | Header files (`include/**/*.h`) | 50 |
-| Test files (`tests/**/*.c`) | 67 |
+| Test files (`tests/**/*.c`) | 81 |
 | Benchmark files (`tests/benchmark/*.c`) | 20 |
 | Example files (`examples/*.c`) | 17 |
-| Documentation files (`docs/**/*.md`, `*.md`) | 75 |
+| Documentation files (`docs/**/*.md`, `*.md`) | 83 |
 
 | Metric | Value |
 |--------|-------|
-| Total lines of code (src + include) | ~23,000 |
-| Git commits | 470+ |
-| CTest status | 63/63 passing (100%: 45 unit suites + 18 benchmarks) |
+| Total lines of code (src + include) | ~28,700 |
+| Git commits | 600+ |
+| CTest status | 64/64 passing (100%: 46 unit suites + 18 benchmarks) |
 | Sanitizer status | Clean (ASan/LSan 0 leaks, 0 errors) |
 
 

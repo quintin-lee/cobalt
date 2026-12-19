@@ -1,6 +1,17 @@
+#include "test_framework.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Process-wide assertion counter (declared in test_framework.h); the runner
+ * prints its summary after the suite finishes. */
+TestResults g_test_results = {0, 0, 0};
+
+/* The 46 ctest modules map to 54 test files: eight files
+ * (eventloop_advanced, json_extra, shm_channel, shm_fork, shm_ring, shm_win,
+ * sort_advanced, threadsafewrapper_stress) hold helper suites that are
+ * invoked from their parent module's entry point (e.g. test_eventloop(),
+ * test_shm(), test_sort()), not registered separately. */
 
 void test_platform(void);
 void test_abi(void);
@@ -105,7 +116,18 @@ static const TestEntry test_registry[] = {
 
 static const int test_count = sizeof(test_registry) / sizeof(test_registry[0]);
 
-static void run_all_tests(void)
+/* Assertion failures abort the process via the macros, so a non-zero failed
+ * count here only reflects future non-aborting assertions; still report it. */
+static int print_summary(void)
+{
+    printf("--- Assertion summary: %d passed, %d failed, %d total ---\n",
+           g_test_results.passed,
+           g_test_results.failed,
+           g_test_results.total);
+    return g_test_results.failed > 0 ? 1 : 0;
+}
+
+static int run_all_tests(void)
 {
     printf("=== Cobalt Unit Test Suite ===\n\n");
     for (int i = 0; i < test_count; i++) {
@@ -114,15 +136,16 @@ static void run_all_tests(void)
         printf("\n");
     }
     printf("=== All tests completed: %d registered ===\n", test_count);
+    return print_summary();
 }
 
-static void run_filtered_test(const char *filter)
+static int run_filtered_test(const char *filter)
 {
     for (int i = 0; i < test_count; i++) {
         if (strcmp(test_registry[i].name, filter) == 0) {
             printf("=== Cobalt Unit Test: %s ===\n\n", filter);
             test_registry[i].func();
-            return;
+            return print_summary();
         }
     }
     fprintf(stderr, "Error: Unknown test '%s'\n", filter);
@@ -148,9 +171,7 @@ int main(int argc, char *argv[])
     }
 #endif
     if (argc > 1 && strcmp(argv[1], "--filter") == 0 && argc > 2) {
-        run_filtered_test(argv[2]);
-    } else {
-        run_all_tests();
+        return run_filtered_test(argv[2]);
     }
-    return 0;
+    return run_all_tests();
 }

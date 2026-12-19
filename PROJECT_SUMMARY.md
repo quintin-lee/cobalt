@@ -67,12 +67,12 @@ Cobalt is a comprehensive C11 framework providing object-oriented capabilities, 
 ## Code Statistics
 
 - **Header files**: 50 (`include/cobalt/**/*.h`)
-- **Source files**: 48 (`src/**/*.c`)
-- **Unit test files**: 46 (`tests/unit/test_*.c`)
+- **Source files**: 61 (`src/**/*.c`)
+- **Unit test files**: 54 (`tests/unit/test_*.c`; 46 ctest modules — 8 helper files are invoked from their parent module entry point)
 - **Benchmark files**: 20 (`tests/benchmark/*.c`)
 - **Example files**: 17 (`examples/*.c`)
-- **Total lines of code (src + include)**: ~26,200
-- **Git commits**: 588
+- **Total lines of code (src + include)**: ~28,700
+- **Git commits**: 600+
 - **CTest targets passing**: 64/64 (100%: 46 unit suites + 18 benchmarks)
 
 ## Key Features

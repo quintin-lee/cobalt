@@ -44,7 +44,10 @@ int cobalt_shm_spsc_init(void               *shm_addr,
                          size_t              capacity,
                          cobalt_shm_spsc_t **out_spsc)
 {
+    /* A power-of-two ring below one aligned frame cannot hold even an empty
+     * frame, and "capacity - sizeof(frame)" would underflow in reserve(). */
     if (!shm_addr || !out_spsc || capacity == 0 || (capacity & (capacity - 1)) != 0 ||
+        capacity < ALIGN_UP(sizeof(cobalt_shm_frame_t), COBALT_SHM_ALIGN) ||
         ((uintptr_t)shm_addr % 64) != 0) {
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
@@ -103,9 +106,16 @@ int cobalt_shm_spsc_attach(void *shm_addr, size_t total_size, cobalt_shm_spsc_t 
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
 
-    if (hdr->capacity == 0 || (hdr->capacity & (hdr->capacity - 1)) != 0) {
+    if (hdr->capacity == 0 || (hdr->capacity & (hdr->capacity - 1)) != 0 ||
+        hdr->capacity < ALIGN_UP(sizeof(cobalt_shm_frame_t), COBALT_SHM_ALIGN)) {
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
+#if SIZE_MAX < UINT64_MAX
+    /* Reject capacities that truncate when cast to size_t on 32-bit platforms. */
+    if (hdr->capacity > SIZE_MAX) {
+        return COBALT_ERROR_INVALID_ARGUMENT;
+    }
+#endif
 
     if (total_size < sizeof(cobalt_shm_header_t) + (size_t)hdr->capacity) {
         return COBALT_ERROR_INVALID_ARGUMENT;
@@ -389,6 +399,13 @@ int cobalt_shm_mpmc_attach(void *shm_addr, size_t total_size, cobalt_shm_mpmc_t 
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
 
+    /* On platforms with a 32-bit-or-narrower size_t, a corrupted slot_size can
+     * overflow the stride sum; on wider size_t the value range already fits. */
+#if SIZE_MAX <= UINT32_MAX
+    if ((uint64_t)hdr->slot_size > SIZE_MAX - sizeof(cobalt_shm_mpmc_slot_t)) {
+        return COBALT_ERROR_INVALID_ARGUMENT;
+    }
+#endif
     size_t slot_stride = ALIGN_UP(sizeof(cobalt_shm_mpmc_slot_t) + (size_t)hdr->slot_size, 64);
     if (slot_stride == 0 ||
         (size_t)hdr->capacity > (SIZE_MAX - sizeof(cobalt_shm_header_t)) / slot_stride) {
@@ -423,6 +440,19 @@ void cobalt_shm_mpmc_detach(cobalt_shm_mpmc_t *mpmc)
     }
 }
 
+/*
+ * Signed distance between a slot sequence and a ring cursor. Both values grow
+ * monotonically and wrap modulo 2^64 in long-running rings; when their true
+ * distance stays below 2^63 (always the case here, bounded by the ring
+ * capacity) the unsigned subtractions are exact and the int64 conversions are
+ * well-defined on every platform. A raw "(int64_t)seq - (int64_t)pos" cast is
+ * not: out-of-range unsigned-to-signed conversion is implementation-defined.
+ */
+static inline int64_t shm_mpmc_diff(uint64_t seq, uint64_t pos)
+{
+    return seq >= pos ? (int64_t)(seq - pos) : -(int64_t)(pos - seq);
+}
+
 int cobalt_shm_mpmc_push(cobalt_shm_mpmc_t *mpmc, const void *data, size_t len)
 {
     if (!mpmc || !data || len > mpmc->slot_size) {
@@ -434,7 +464,7 @@ int cobalt_shm_mpmc_push(cobalt_shm_mpmc_t *mpmc, const void *data, size_t len)
         cobalt_shm_mpmc_slot_t *slot =
             (cobalt_shm_mpmc_slot_t *)(mpmc->buffer + (pos & mpmc->mask) * mpmc->slot_stride);
         uint64_t seq  = atomic_load_explicit(&slot->sequence, memory_order_acquire);
-        int64_t  diff = (int64_t)seq - (int64_t)pos;
+        int64_t  diff = shm_mpmc_diff(seq, pos);
 
         if (diff == 0) {
             if (atomic_compare_exchange_weak_explicit(&mpmc->hdr->write_cursor,
@@ -466,7 +496,7 @@ int cobalt_shm_mpmc_pop(cobalt_shm_mpmc_t *mpmc, void *buf, size_t buf_size, siz
         cobalt_shm_mpmc_slot_t *slot =
             (cobalt_shm_mpmc_slot_t *)(mpmc->buffer + (pos & mpmc->mask) * mpmc->slot_stride);
         uint64_t seq  = atomic_load_explicit(&slot->sequence, memory_order_acquire);
-        int64_t  diff = (int64_t)seq - (int64_t)(pos + 1);
+        int64_t  diff = shm_mpmc_diff(seq, pos + 1);
 
         if (diff == 0) {
             if (atomic_compare_exchange_weak_explicit(&mpmc->hdr->read_cursor,

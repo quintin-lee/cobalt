@@ -9,6 +9,7 @@
 
 #include "cobalt/memory/allocator.h"
 #include <assert.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -16,20 +17,28 @@
 #define UNUSED(x) (void)(x)
 #endif
 
-/* Test result tracking */
+/* Test result tracking. The single process-wide counter is defined in
+ * tests/test_runner.c so the runner can print a final assertion summary;
+ * every assertion macro below records its outcome before any abort. */
 typedef struct {
-    int passed;
-    int failed;
-    int total;
+    atomic_int passed;
+    atomic_int failed;
+    atomic_int total;
 } TestResults;
 
-static TestResults g_test_results __attribute__((unused)) = {0, 0, 0};
+extern TestResults g_test_results;
 
-/* Simple assertion macro - aborts on failure in this simple framework */
+/* Assertion macro - records the outcome and aborts the process on failure
+ * (simple-framework contract: a failed assertion stops the suite so tests
+ * may assume earlier invariants hold). */
 #define TEST_ASSERT(cond)                                                                          \
     do {                                                                                           \
-        if (!(cond)) {                                                                             \
+        atomic_fetch_add_explicit(&g_test_results.total, 1, memory_order_relaxed);                 \
+        if (cond) {                                                                                \
+            atomic_fetch_add_explicit(&g_test_results.passed, 1, memory_order_relaxed);            \
+        } else {                                                                                   \
             fprintf(stderr, "Assertion failed: %s at %s:%d\n", #cond, __FILE__, __LINE__);         \
+            atomic_fetch_add_explicit(&g_test_results.failed, 1, memory_order_relaxed);            \
             exit(1);                                                                               \
         }                                                                                          \
     } while (0)
@@ -37,9 +46,9 @@ static TestResults g_test_results __attribute__((unused)) = {0, 0, 0};
 /* Simple equality check with message */
 #define TEST_EQUAL(actual, expected)                                                               \
     do {                                                                                           \
-        g_test_results.total++;                                                                    \
+        atomic_fetch_add_explicit(&g_test_results.total, 1, memory_order_relaxed);                 \
         if ((actual) == (expected)) {                                                              \
-            g_test_results.passed++;                                                               \
+            atomic_fetch_add_explicit(&g_test_results.passed, 1, memory_order_relaxed);            \
         } else {                                                                                   \
             fprintf(stderr,                                                                        \
                     "Assertion failed: %s == %s at %s:%d\n",                                       \
@@ -47,7 +56,7 @@ static TestResults g_test_results __attribute__((unused)) = {0, 0, 0};
                     #expected,                                                                     \
                     __FILE__,                                                                      \
                     __LINE__);                                                                     \
-            g_test_results.failed++;                                                               \
+            atomic_fetch_add_explicit(&g_test_results.failed, 1, memory_order_relaxed);            \
             exit(1);                                                                               \
         }                                                                                          \
     } while (0)

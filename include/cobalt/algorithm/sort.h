@@ -128,6 +128,8 @@ void cobalt_stable_sort_with_alloc(
  * @return Index of the first element in the "greater-or-equal" partition
  * @note After partitioning, all elements < pivot are before the returned index,
  *       and all elements >= pivot are at or after it. Order within partitions is undefined.
+ *       @warning pivot must not alias an element inside base (swaps may overwrite
+ *       it); pass a copy of the value when pivoting on array content.
  */
 size_t
 cobalt_partition(void *base, size_t nmemb, size_t size, const void *pivot, compare_func_t compar);
@@ -139,10 +141,11 @@ cobalt_partition(void *base, size_t nmemb, size_t size, const void *pivot, compa
  * @param size Element size in bytes
  * @param pivot Value to partition around
  * @param compar Comparison function
- * @param alloc Custom allocator (NULL performs zero dynamic allocations)
+ * @param alloc Custom allocator; accepted for API consistency only (partitioning
+ *         is in-place and performs zero dynamic allocations)
  * @return Index of the first element in the "greater-or-equal" partition
- * @note Same behavior as cobalt_partition but with injectable allocator; passing NULL
- *       alloc performs zero dynamic allocations.
+ * @note Same partitioning semantics as cobalt_partition(); the allocator is
+ *       never used. The pivot must not alias an element inside base.
  */
 size_t cobalt_partition_with_alloc(void               *base,
                                    size_t              nmemb,

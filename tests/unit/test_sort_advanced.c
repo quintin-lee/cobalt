@@ -11,7 +11,6 @@
 #include <stdio.h>
 #include <string.h>
 
-
 static int cmp_int(const void *a, const void *b)
 {
     int x = *(const int *)a, y = *(const int *)b;
@@ -387,8 +386,10 @@ void test_sort_with_alloc(void)
     for (size_t i = idx; i < 8; i++) {
         TEST_ASSERT(arr3[i] >= pivot);
     }
-    TEST_ASSERT(mock_sort_alloc_count == 1);
-    TEST_ASSERT(mock_sort_free_count == 1);
+    /* partition_with_alloc performs zero allocations: partitioning is
+     * in-place, so the injected allocator is never touched. */
+    TEST_ASSERT(mock_sort_alloc_count == 0);
+    TEST_ASSERT(mock_sort_free_count == 0);
 
     /* cobalt_partition should perform zero allocations */
     mock_sort_reset();

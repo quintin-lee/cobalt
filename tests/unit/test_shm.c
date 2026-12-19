@@ -354,6 +354,7 @@ void test_spsc_reserve_commit_peek_consume(void);
 void test_spsc_wraparound(void);
 void test_spsc_queue_full(void);
 void test_spsc_invalid_args(void);
+void test_shm_ring_corrupted_headers(void);
 void test_mpmc_basic_push_pop(void);
 void test_mpmc_queue_full_and_empty(void);
 void test_mpmc_multithreaded_contention(void);
@@ -403,6 +404,7 @@ void test_shm(void)
     test_spsc_wraparound();
     test_spsc_queue_full();
     test_spsc_invalid_args();
+    test_shm_ring_corrupted_headers();
     printf("  SPSC shared memory ring tests completed successfully!\n\n");
 
     printf("Testing lock-free MPMC shared memory ring (cobalt_shm_mpmc_t)...\n");
