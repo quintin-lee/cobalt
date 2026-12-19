@@ -225,9 +225,11 @@ static cobalt_eventloop_t *cobalt_eventloop_create_with_alloc(cobalt_allocator_t
     }
     atomic_init(&loop->is_sleeping, false);
 
-    loop->wakeup_entry.fd        = -1;
-    loop->wakeup_entry.events    = POLLIN;
-    loop->wakeup_entry.callback  = on_wakeup_event;
+    loop->wakeup_entry.fd     = -1;
+    loop->wakeup_entry.events = POLLIN;
+#ifndef _WIN32
+    loop->wakeup_entry.callback = on_wakeup_event;
+#endif
     loop->wakeup_entry.user_data = loop;
 
 #if defined(__linux__)

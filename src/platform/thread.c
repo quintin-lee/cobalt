@@ -19,7 +19,9 @@
 #endif
 
 #ifdef COBALT_OS_DARWIN
+#include <errno.h>
 #include <pthread.h>
+#include <time.h>
 #elif defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <process.h>

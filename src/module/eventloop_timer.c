@@ -362,7 +362,6 @@ void cobalt_eventloop_wheel_advance(cobalt_eventloop_t *loop, uint64_t target_ti
  * @param now Current time, or NULL to sample the monotonic clock.
  * @return Milliseconds to wait; never negative.
  */
-#ifndef _WIN32
 int cobalt_eventloop_calculate_timeout_ms(const cobalt_eventloop_t *loop,
                                           const struct timespec    *now)
 {
@@ -395,7 +394,6 @@ int cobalt_eventloop_calculate_timeout_ms(const cobalt_eventloop_t *loop,
     /* Level 0 is empty: wait at most default short timeout */
     return COBALT_EVENTLOOP_TIMEOUT_MS;
 }
-#endif
 
 /**
  * @brief Arm a one-shot or repeating timer on the loop.

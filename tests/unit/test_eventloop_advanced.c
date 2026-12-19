@@ -524,8 +524,9 @@ static void ev_mod_original_cb(cobalt_fd_t fd, cobalt_events_t events, void *use
 {
     (void)events;
     (void)user_data;
-    char ch;
-    (void)read(fd, &ch, 1);
+    char    ch;
+    ssize_t n = read(fd, &ch, 1);
+    (void)n;
     g_mod_original_hits++;
 }
 
@@ -533,8 +534,9 @@ static void ev_mod_replacement_cb(cobalt_fd_t fd, cobalt_events_t events, void *
 {
     (void)events;
     (void)user_data;
-    char ch;
-    (void)read(fd, &ch, 1);
+    char    ch;
+    ssize_t n = read(fd, &ch, 1);
+    (void)n;
     g_mod_replacement_hits++;
 }
 

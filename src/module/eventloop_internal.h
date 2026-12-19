@@ -217,10 +217,8 @@ static inline void get_time_now(struct timespec *ts)
 void cobalt_eventloop_drain_signals(cobalt_eventloop_t *loop);
 void cobalt_eventloop_wheel_advance(cobalt_eventloop_t *loop, uint64_t target_time_ms);
 void cobalt_eventloop_timers_destroy(cobalt_eventloop_t *loop);
-#ifndef _WIN32
-int cobalt_eventloop_calculate_timeout_ms(const cobalt_eventloop_t *loop,
-                                          const struct timespec    *now);
-#endif
+int  cobalt_eventloop_calculate_timeout_ms(const cobalt_eventloop_t *loop,
+                                           const struct timespec    *now);
 int  cobalt_eventloop_platform_add_fd(cobalt_eventloop_t *loop, int fd, short events);
 int  cobalt_eventloop_platform_mod_fd(cobalt_eventloop_t *loop,
                                       int                 fd,
