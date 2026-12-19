@@ -530,18 +530,33 @@ void cobalt_ebr_sync(cobalt_ebr_t *ebr)
         return;
     }
 
-    uint64_t start  = atomic_load_explicit(&ebr->global_epoch, memory_order_acquire);
+    uint64_t start = atomic_load_explicit(&ebr->global_epoch, memory_order_acquire);
+    if (start > UINT64_MAX - 3) {
+        return;
+    }
     uint64_t target = start + 3;
+    unsigned spins  = 0;
 
     while (atomic_load_explicit(&ebr->global_epoch, memory_order_acquire) < target) {
-        if (!cobalt_ebr_try_advance(ebr)) {
-#ifndef _WIN32
-            struct timespec ts = {0, 1000000}; /* 1 ms */
-            nanosleep(&ts, NULL);
-#else
-            Sleep(1);
-#endif
+        if (cobalt_ebr_try_advance(ebr)) {
+            spins = 0;
+            continue;
         }
+
+        /* A participant that announced an older epoch usually exits quickly.
+         * Yield a bounded number of times before paying a timer sleep so a
+         * short critical section does not incur a full millisecond convoy. */
+        if (spins < 64) {
+            cobalt_thread_yield();
+            spins++;
+            continue;
+        }
+#ifndef _WIN32
+        struct timespec ts = {0, 250000}; /* 250 us */
+        nanosleep(&ts, NULL);
+#else
+        Sleep(1);
+#endif
     }
 
     /* Flush orphaned lists up to the 3-epoch boundary; any concurrently

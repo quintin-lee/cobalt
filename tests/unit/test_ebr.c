@@ -17,6 +17,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <time.h>
+#else
+#include <windows.h>
+#endif
 
 typedef struct {
     int         value;
@@ -219,6 +224,87 @@ static void test_ebr_handle_reuse(void)
     printf("  ebr handle reuse: OK\n");
 }
 
+typedef struct {
+    cobalt_ebr_t *ebr;
+    atomic_int   *free_counter;
+    atomic_int   *entered;
+    atomic_int   *release;
+} ebr_sync_lag_arg_t;
+
+static void *ebr_sync_lag_worker(void *arg)
+{
+    ebr_sync_lag_arg_t  *w = (ebr_sync_lag_arg_t *)arg;
+    cobalt_ebr_handle_t *h = cobalt_ebr_register(w->ebr);
+    TEST_ASSERT(h != NULL);
+
+    cobalt_ebr_enter(h);
+    ebr_test_payload_t *item = (ebr_test_payload_t *)malloc(sizeof(ebr_test_payload_t));
+    TEST_ASSERT(item != NULL);
+    item->value        = 7;
+    item->free_counter = w->free_counter;
+    cobalt_ebr_retire(h, item, ebr_test_payload_free, NULL);
+    atomic_store_explicit(w->entered, 1, memory_order_release);
+    while (!atomic_load_explicit(w->release, memory_order_acquire)) {
+        cobalt_thread_yield();
+    }
+    cobalt_ebr_exit(h);
+    cobalt_ebr_unregister(h);
+    return NULL;
+}
+
+typedef struct {
+    atomic_int *release;
+    int         delay_ms;
+} ebr_release_arg_t;
+
+static void *ebr_release_worker(void *arg)
+{
+    ebr_release_arg_t *w = (ebr_release_arg_t *)arg;
+#ifdef _WIN32
+    Sleep((DWORD)w->delay_ms);
+#else
+    struct timespec ts = {w->delay_ms / 1000, (long)(w->delay_ms % 1000) * 1000000L};
+    while (nanosleep(&ts, &ts) != 0) {
+    }
+#endif
+    atomic_store_explicit(w->release, 1, memory_order_release);
+    return NULL;
+}
+
+static void test_ebr_sync_waits_for_old_epoch(void)
+{
+    printf("Testing EBR sync backoff while a participant holds an old epoch...\n");
+
+    cobalt_ebr_t *ebr = cobalt_ebr_create(NULL);
+    TEST_ASSERT(ebr != NULL);
+
+    atomic_int free_count = 0;
+    atomic_int entered    = 0;
+    atomic_int release    = 0;
+    atomic_init(&free_count, 0);
+    atomic_init(&entered, 0);
+    atomic_init(&release, 0);
+
+    ebr_sync_lag_arg_t worker   = {ebr, &free_count, &entered, &release};
+    ebr_release_arg_t  releaser = {&release, 15};
+    cobalt_thread_t    worker_thread;
+    cobalt_thread_t    release_thread;
+    TEST_EQUAL(cobalt_thread_create(ebr_sync_lag_worker, &worker, &worker_thread), 0);
+    while (atomic_load_explicit(&entered, memory_order_acquire) == 0) {
+        cobalt_thread_yield();
+    }
+    TEST_EQUAL(cobalt_thread_create(ebr_release_worker, &releaser, &release_thread), 0);
+
+    cobalt_ebr_sync(ebr);
+
+    cobalt_thread_join(worker_thread);
+    cobalt_thread_join(release_thread);
+    TEST_EQUAL(atomic_load(&free_count), 1);
+
+    cobalt_ebr_destroy(ebr);
+    printf("  ebr sync old-epoch wait/backoff: OK\n");
+}
+
 void test_ebr(void)
 {
     test_ebr_create_destroy();
@@ -226,4 +312,5 @@ void test_ebr(void)
     test_ebr_delayed_reclaim();
     test_ebr_multithread_advance();
     test_ebr_handle_reuse();
+    test_ebr_sync_waits_for_old_epoch();
 }
