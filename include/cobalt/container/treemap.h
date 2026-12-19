@@ -1,5 +1,5 @@
-#ifndef TREEMAP_H
-#define TREEMAP_H
+#ifndef COBALT_TREEMAP_H
+#define COBALT_TREEMAP_H
 
 /**
  * @file treemap.h
@@ -10,6 +10,10 @@
 #include "cobalt/interface/map.h"
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup treemap Tree Map (TreeMap)
@@ -124,4 +128,8 @@ size_t cobalt_treemap_size(const cobalt_treemap_t *map);
  */
 cobalt_map_iterator_t *cobalt_treemap_iterator_create(cobalt_treemap_t *map);
 
-#endif /* TREEMAP_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_TREEMAP_H */

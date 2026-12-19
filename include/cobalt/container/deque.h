@@ -1,5 +1,5 @@
-#ifndef DEQUE_H
-#define DEQUE_H
+#ifndef COBALT_DEQUE_H
+#define COBALT_DEQUE_H
 
 /**
  * @file deque.h
@@ -12,6 +12,10 @@
 #include "cobalt/interface/sequence.h"
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Forward declaration of opaque double-ended queue type
@@ -129,4 +133,8 @@ int cobalt_deque_is_empty(const cobalt_deque_t *deque);
 
 /** @} */
 
-#endif /* DEQUE_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_DEQUE_H */

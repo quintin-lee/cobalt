@@ -1,5 +1,5 @@
-#ifndef HASHMAP_H
-#define HASHMAP_H
+#ifndef COBALT_HASHMAP_H
+#define COBALT_HASHMAP_H
 
 /**
  * @file hashmap.h
@@ -12,6 +12,10 @@
 #include "cobalt/interface/map.h"
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup hashmap Hash Map (HashMap)
@@ -193,4 +197,8 @@ size_t cobalt_hashmap_capacity(const cobalt_hashmap_t *map);
  */
 cobalt_map_iterator_t *cobalt_hashmap_iterator_create(cobalt_hashmap_t *map);
 
-#endif /* HASHMAP_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_HASHMAP_H */

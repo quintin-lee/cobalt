@@ -1,5 +1,5 @@
-#ifndef INTERFACE_H
-#define INTERFACE_H
+#ifndef COBALT_INTERFACE_H
+#define COBALT_INTERFACE_H
 
 /**
  * @file interface.h
@@ -14,6 +14,10 @@
 #include "cobalt/memory/allocator.h"
 #include "object.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /** @brief Forward declaration of the interface structure */
 typedef struct cobalt_interface cobalt_interface_t;
@@ -94,4 +98,8 @@ int cobalt_object_implements(cobalt_object_t *obj, cobalt_interface_t *iface);
 
 /** @} */
 
-#endif /* INTERFACE_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_INTERFACE_H */

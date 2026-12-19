@@ -16,6 +16,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct cobalt_notifier cobalt_notifier_t;
 
 /**
@@ -64,5 +68,9 @@ int cobalt_notifier_get_fd(const cobalt_notifier_t *notif);
 void cobalt_notifier_destroy(cobalt_notifier_t *notif);
 
 /** @} */
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_PLATFORM_NOTIFIER_H */

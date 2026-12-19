@@ -11,6 +11,10 @@
 #include "cobalt/algorithm/functional.h"
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * @defgroup Stream_Module Stream Module
  * @{
@@ -61,5 +65,9 @@ void cobalt_stream_drop_while(
     const void *input, void *output, size_t *nmemb, size_t size, predicate_func_t pred);
 
 /** @} */
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_ALGORITHM_STREAM_H */

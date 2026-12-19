@@ -1,5 +1,5 @@
-#ifndef LIST_H
-#define LIST_H
+#ifndef COBALT_LIST_H
+#define COBALT_LIST_H
 
 /**
  * @file list.h
@@ -13,6 +13,10 @@
 #include "cobalt/algorithm/sort.h"
 #include "cobalt/interface/sequence.h"
 #include "cobalt/memory/allocator.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Forward declaration of list node type
@@ -193,4 +197,8 @@ void cobalt_list_set_head(cobalt_list_t *list, cobalt_list_node_t *head, cobalt_
  */
 void cobalt_list_merge_sort(cobalt_list_node_t **head_ref, size_t *count, compare_func_t compar);
 
-#endif /* LIST_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_LIST_H */

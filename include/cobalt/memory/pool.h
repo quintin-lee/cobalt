@@ -1,5 +1,5 @@
-#ifndef MEMORY_POOL_H
-#define MEMORY_POOL_H
+#ifndef COBALT_MEMORY_POOL_H
+#define COBALT_MEMORY_POOL_H
 
 /**
  * @file pool.h
@@ -15,6 +15,10 @@
 
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Opaque pool allocator type
@@ -82,4 +86,8 @@ size_t cobalt_pool_free_count(const cobalt_pool_t *pool);
 
 /** @} */
 
-#endif /* MEMORY_POOL_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_MEMORY_POOL_H */

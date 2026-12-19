@@ -1,5 +1,5 @@
-#ifndef SORT_H
-#define SORT_H
+#ifndef COBALT_SORT_H
+#define COBALT_SORT_H
 
 /**
  * @file sort.h
@@ -10,6 +10,10 @@
 
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup Sort_Module Sorting Module
@@ -161,4 +165,8 @@ size_t cobalt_unique(void *base, size_t *nmemb, size_t size, compare_func_t comp
 
 /** @} */
 
-#endif /* SORT_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_SORT_H */

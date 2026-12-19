@@ -1,5 +1,5 @@
-#ifndef PLATFORM_THREAD_H
-#define PLATFORM_THREAD_H
+#ifndef COBALT_PLATFORM_THREAD_H
+#define COBALT_PLATFORM_THREAD_H
 
 /**
  * @file thread.h
@@ -13,6 +13,10 @@
  */
 
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Opaque mutex type
@@ -151,4 +155,8 @@ uintptr_t cobalt_thread_self(void);
 
 /** @} */
 
-#endif /* PLATFORM_THREAD_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_PLATFORM_THREAD_H */

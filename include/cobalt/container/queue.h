@@ -1,5 +1,5 @@
-#ifndef QUEUE_H
-#define QUEUE_H
+#ifndef COBALT_QUEUE_H
+#define COBALT_QUEUE_H
 
 /**
  * @file queue.h
@@ -11,6 +11,10 @@
 
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Forward declaration of opaque queue type
@@ -101,4 +105,8 @@ int cobalt_queue_is_empty(const cobalt_queue_t *queue);
 
 /** @} */
 
-#endif /* QUEUE_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_QUEUE_H */

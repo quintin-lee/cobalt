@@ -1,5 +1,5 @@
-#ifndef OBJECT_H
-#define OBJECT_H
+#ifndef COBALT_OBJECT_H
+#define COBALT_OBJECT_H
 
 /**
  * @file object.h
@@ -12,6 +12,10 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* Forward declarations */
 /** @brief Forward declaration of the class structure */
@@ -79,4 +83,8 @@ uint64_t cobalt_object_get_ref_count(cobalt_object_t *obj);
 
 /** @} */
 
-#endif /* OBJECT_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_OBJECT_H */

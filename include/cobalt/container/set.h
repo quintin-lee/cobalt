@@ -1,5 +1,5 @@
-#ifndef SET_H
-#define SET_H
+#ifndef COBALT_SET_H
+#define COBALT_SET_H
 
 /**
  * @file set.h
@@ -13,6 +13,10 @@
 #include "cobalt/interface/map.h"
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup set Set (Set)
@@ -185,4 +189,8 @@ cobalt_map_iterator_t *cobalt_set_iterator_create(cobalt_set_t *set);
  */
 void *cobalt_set_get(const cobalt_set_t *set, void *item);
 
-#endif /* SET_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_SET_H */

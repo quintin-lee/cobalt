@@ -12,6 +12,10 @@
 #include <stdarg.h>
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * @defgroup StringUtil String Utility Module
  * @{
@@ -170,5 +174,9 @@ char *cobalt_strip(const char *str);
 char *cobalt_strip_with_alloc(const char *str, cobalt_allocator_t *alloc);
 
 /** @} */
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_STRING_UTIL_H */

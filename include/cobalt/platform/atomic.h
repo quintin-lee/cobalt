@@ -1,5 +1,5 @@
-#ifndef PLATFORM_ATOMIC_H
-#define PLATFORM_ATOMIC_H
+#ifndef COBALT_PLATFORM_ATOMIC_H
+#define COBALT_PLATFORM_ATOMIC_H
 
 /**
  * @file atomic.h
@@ -14,6 +14,10 @@
 
 #include <stdatomic.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Platform-independent atomic variable structure
@@ -67,4 +71,8 @@ void cobalt_atomic_decrement(cobalt_atomic_t *a);
 
 /** @} */
 
-#endif /* PLATFORM_ATOMIC_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_PLATFORM_ATOMIC_H */

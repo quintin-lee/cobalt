@@ -1,6 +1,6 @@
 # Test executable
 # Auto-discover unit tests
-file(GLOB UNIT_TESTS "unit/test_*.c")
+file(GLOB UNIT_TESTS CONFIGURE_DEPENDS "unit/test_*.c")
 
 add_executable(cobalt_test
     test_runner.c
@@ -74,15 +74,6 @@ add_test(NAME test_taskgraph COMMAND cobalt_test --filter taskgraph)
 add_test(NAME test_regex COMMAND cobalt_test --filter regex)
 add_test(NAME test_ebr COMMAND cobalt_test --filter ebr)
 add_test(NAME test_lfskiplist COMMAND cobalt_test --filter lfskiplist)
-# test_lfskiplist runs a 4-thread lock-free concurrency stress on the skiplist.
-# A rare EBR TLS-convoy (pthread_key destructor -> ebr_unregister -> ebr_sync
-# spin) intermittently stalls this test under loaded CI runners (observed 120s
-# ctest timeout on build(Debug, clang), runs 48990782866/48993693110; passes on
-# re-run and locally in ~0.03s). This is a pre-existing latent flake unrelated
-# to recent changes. NOTE: ctest has no per-test retry property (RETRY_COUNT
-# does not exist — verified against ctest 4.5 and CMake sources); transient
-# failures are absorbed at the workflow level with `--repeat until-pass:2`
-# (a persistently failing test still fails the gate on its second attempt).
 add_test(NAME test_lfhashmap COMMAND cobalt_test --filter lfhashmap)
 add_test(NAME test_shm COMMAND cobalt_test --filter shm)
 

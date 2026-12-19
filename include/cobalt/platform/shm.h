@@ -14,6 +14,10 @@
 
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct cobalt_shm cobalt_shm_t;
 
 /**
@@ -55,5 +59,9 @@ void cobalt_shm_close(cobalt_shm_t *shm);
 int cobalt_shm_unlink(const char *name);
 
 /** @} */
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_PLATFORM_SHM_H */

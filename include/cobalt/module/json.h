@@ -1,5 +1,5 @@
-#ifndef JSON_H
-#define JSON_H
+#ifndef COBALT_JSON_H
+#define COBALT_JSON_H
 
 /**
  * @file json.h
@@ -11,6 +11,10 @@
 #include "cobalt/memory/allocator.h"
 #include "cobalt/memory/arena.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup JSON_Module JSON Processing Module
@@ -163,4 +167,8 @@ int cobalt_json_is_array(json_node_t *node);
 
 /** @} */
 
-#endif /* JSON_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_JSON_H */

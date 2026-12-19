@@ -1,5 +1,5 @@
-#ifndef MEMORY_ALLOCATOR_H
-#define MEMORY_ALLOCATOR_H
+#ifndef COBALT_MEMORY_ALLOCATOR_H
+#define COBALT_MEMORY_ALLOCATOR_H
 
 /**
  * @file allocator.h
@@ -19,6 +19,10 @@
  */
 
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Memory allocator virtual table interface
@@ -86,4 +90,8 @@ void *cobalt_allocator_realloc(cobalt_allocator_t *self, void *ptr, size_t new_s
 
 /** @} */
 
-#endif /* MEMORY_ALLOCATOR_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_MEMORY_ALLOCATOR_H */

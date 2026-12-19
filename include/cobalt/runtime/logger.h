@@ -1,5 +1,5 @@
-#ifndef LOGGER_H
-#define LOGGER_H
+#ifndef COBALT_LOGGER_H
+#define COBALT_LOGGER_H
 
 /**
  * @file logger.h
@@ -13,6 +13,10 @@
 
 #include <stdint.h>
 #include <stdio.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Log severity level enumeration
@@ -83,4 +87,8 @@ void cobalt_logger_log(log_level_t level, const char *file, int line, const char
 
 /** @} */
 
-#endif /* LOGGER_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_LOGGER_H */

@@ -9,6 +9,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * @brief Assert macro that aborts on failure in debug builds
  * @param expr Expression to evaluate
@@ -24,6 +28,10 @@
     } while (0)
 #else
 #define COBALT_ASSERT(expr) ((void)0)
+#endif
+
+#ifdef __cplusplus
+}
 #endif
 
 #endif /* COBALT_DEBUG_ASSERT_H */

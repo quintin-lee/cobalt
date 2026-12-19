@@ -1,6 +1,10 @@
-set(COBALT_VERSION "@PROJECT_VERSION@")
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(COBALT REQUIRED cobalt)
+@PACKAGE_INIT@
 
-include_directories(${COBALT_INCLUDE_DIRS})
-link_directories(${COBALT_LIBRARY_DIRS})
+include(CMakeFindDependencyMacro)
+if(@COBALT_NEEDS_THREADS@)
+    find_dependency(Threads)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/CobaltTargets.cmake")
+
+check_required_components(Cobalt)

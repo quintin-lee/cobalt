@@ -1,6 +1,6 @@
 #include "cobalt/memory/allocator.h"
-#ifndef MEMORY_ARENA_H
-#define MEMORY_ARENA_H
+#ifndef COBALT_MEMORY_ARENA_H
+#define COBALT_MEMORY_ARENA_H
 
 /**
  * @file arena.h
@@ -16,6 +16,10 @@
  */
 
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Opaque structure for the arena allocator
@@ -72,4 +76,8 @@ void cobalt_arena_reset(cobalt_arena_t *arena);
 
 /** @} */
 
-#endif /* MEMORY_ARENA_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_MEMORY_ARENA_H */

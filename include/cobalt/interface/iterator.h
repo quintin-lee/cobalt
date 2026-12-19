@@ -1,5 +1,5 @@
-#ifndef ITERATOR_H
-#define ITERATOR_H
+#ifndef COBALT_ITERATOR_H
+#define COBALT_ITERATOR_H
 
 /**
  * @file iterator.h
@@ -12,6 +12,10 @@
 #include "cobalt/memory/allocator.h"
 #include "sequence.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup Iterator Iterator Module
@@ -101,4 +105,8 @@ void cobalt_iterator_destroy(cobalt_iterator_t *iter);
 
 /** @} */
 
-#endif /* ITERATOR_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_ITERATOR_H */

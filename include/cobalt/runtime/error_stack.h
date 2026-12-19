@@ -23,6 +23,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * @brief Maximum depth of the error stack per thread
  */
@@ -72,5 +76,9 @@ size_t cobalt_error_stack_depth(const cobalt_error_stack_t *stack);
 int cobalt_error_stack_is_full(const cobalt_error_stack_t *stack);
 
 /** @} */
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_RUNTIME_ERROR_STACK_H */

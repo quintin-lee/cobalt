@@ -50,12 +50,7 @@ jobs:
         run: ./scripts/check_line_limits.sh
 
       - name: Test
-        # --repeat until-pass:2 absorbs transient one-off stalls (EBR convoy,
-        # runner load): a test that times out or fails on run 1 gets one retry
-        # before the gate fails; tests that pass run exactly once, so green
-        # runs pay nothing. The tsan job keeps its dedicated bounded-retest
-        # step, so it is not modified here.
-        run: ctest --test-dir build --output-on-failure --timeout 120 --repeat until-pass:2
+        run: ctest --test-dir build --output-on-failure --timeout 120
 
       - name: Tidy
         run: cmake --build build --target tidy
@@ -93,7 +88,7 @@ jobs:
         run: cmake --build build-asan --parallel
 
       - name: Test with ASan
-        run: ctest --test-dir build-asan --output-on-failure --timeout 120 --repeat until-pass:2
+        run: ctest --test-dir build-asan --output-on-failure --timeout 120
         env:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/lsan.suppress
 
@@ -130,7 +125,7 @@ jobs:
         run: cmake --build build-ubsan --parallel
 
       - name: Test with UBsan
-        run: ctest --test-dir build-ubsan --output-on-failure --timeout 120 --repeat until-pass:2
+        run: ctest --test-dir build-ubsan --output-on-failure --timeout 120
 
   tsan:
     runs-on: ubuntu-latest
@@ -207,7 +202,7 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure --timeout 120 --repeat until-pass:2
+        run: ctest --test-dir build --output-on-failure --timeout 120
 
   windows:
     runs-on: windows-latest
@@ -238,7 +233,7 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure --timeout 120 --repeat until-pass:2
+        run: ctest --test-dir build --output-on-failure --timeout 120
 
   # ---- ABI regression gate ----
   abi-check:
@@ -262,64 +257,27 @@ jobs:
       - name: Configure
         run: |
           mkdir -p build
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang \
+            -DBUILD_SHARED_LIBS=ON \
+            -DCOBALT_RUN_TIDY=OFF \
+            -DCOBALT_RUN_FORMAT=OFF
 
       - name: Build
         run: cmake --build build --parallel
 
-      - name: Check exported symbols are prefixed
-        run: |
-          bad=$(nm -g --defined-only build/libcobalt.a \
-            | awk '$2 ~ /^[TDBRWV]$/ && $3 !~ /^cobalt_/ {print $2, $3}' \
-            | sort -u || true)
-          if [ -n "$bad" ]; then
-            echo "ERROR: Exported global symbols without the cobalt_ prefix:"
-            echo "$bad"
-            exit 1
-          fi
+      - name: Check shared-library ABI against snapshot
+        run: scripts/check_abi.sh --lib build/libcobalt.so --baseline .github/abi-snapshot.txt
 
-      - name: Dump current ABI symbols
-        run: |
-          # Track text, data, rodata and weak symbols (not just T) so
-          # removing or retyping any exported cobalt_* symbol is caught.
-          nm -g --defined-only build/libcobalt.a \
-            | grep -E ' [TDBRWV] cobalt_' \
-            | sort > .abi-current.txt
+      - name: Verify ABI script detects symbol removal
+        run: scripts/check_abi.sh --self-test
 
-      - name: Download previous ABI snapshot
-        uses: actions/download-artifact@v4
-        with:
-          name: abi-snapshot
-          path: .github/
-        continue-on-error: true
-
-      - name: Compare ABI
-        run: |
-          if [ ! -f .github/abi-snapshot.txt ]; then
-            echo "No previous ABI snapshot found — recording as baseline."
-            mkdir -p .github
-            cp .abi-current.txt .github/abi-snapshot.txt
-            exit 0
-          fi
-          added=$(comm -13 .github/abi-snapshot.txt .abi-current.txt)
-          removed=$(comm -23 .github/abi-snapshot.txt .abi-current.txt)
-          if [ -n "$removed" ]; then
-            echo "ERROR: Removed cobalt_* symbols are ABI-breaking:"
-            echo "$removed"
-            exit 1
-          fi
-          if [ -n "$added" ]; then
-            echo "WARNING: New cobalt_* symbols added (review for ABI stability):"
-            echo "$added"
-          else
-            echo "ABI stable: no symbol changes."
-          fi
-
-      - name: Upload current snapshot
+      - name: Upload ABI symbol snapshot artifact
         uses: actions/upload-artifact@v4
         with:
           name: abi-snapshot
-          path: .abi-current.txt
+          path: .github/abi-snapshot.txt
 
   valgrind:
     runs-on: ubuntu-latest
@@ -375,7 +333,11 @@ jobs:
       - name: Configure
         run: |
           mkdir -p build
-          cmake -B build             -DCMAKE_BUILD_TYPE=Release             -DCMAKE_C_COMPILER=clang             -DCOBALT_RUN_TIDY=OFF             -DCOBALT_RUN_FORMAT=OFF
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang \
+            -DCOBALT_RUN_TIDY=OFF \
+            -DCOBALT_RUN_FORMAT=OFF
 
       - name: Build
         run: cmake --build build --parallel
@@ -422,11 +384,15 @@ jobs:
         run: |
           python3 tests/benchmark/compare_bench.py tests/benchmark/baseline.json .benchmarks/result.json
 
+      - name: Stage benchmark baseline artifact
+        run: cp .benchmarks/result.json .benchmarks/baseline.json
+
       - name: Upload benchmark baseline
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-baseline
-          path: .benchmarks/result.json
+          path: .benchmarks/baseline.json
+        continue-on-error: true
 
   coverage:
     runs-on: ubuntu-latest

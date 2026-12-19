@@ -1,5 +1,5 @@
-#ifndef SEQUENCE_H
-#define SEQUENCE_H
+#ifndef COBALT_SEQUENCE_H
+#define COBALT_SEQUENCE_H
 
 /**
  * @file sequence.h
@@ -10,6 +10,10 @@
  */
 
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup Sequence Sequence Interface Module
@@ -137,4 +141,8 @@ int cobalt_sequence_remove(cobalt_sequence_t *seq, void *item);
 
 /** @} */
 
-#endif /* SEQUENCE_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_SEQUENCE_H */

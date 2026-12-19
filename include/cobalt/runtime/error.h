@@ -1,5 +1,5 @@
-#ifndef ERROR_H
-#define ERROR_H
+#ifndef COBALT_ERROR_H
+#define COBALT_ERROR_H
 
 /**
  * @file error.h
@@ -12,6 +12,10 @@
  */
 
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Global error code enumeration for the Cobalt framework
@@ -60,4 +64,8 @@ cobalt_error_t cobalt_error_get_current(void);
 
 /** @} */
 
-#endif /* ERROR_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_ERROR_H */

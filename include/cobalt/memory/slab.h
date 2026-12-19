@@ -1,5 +1,5 @@
-#ifndef MEMORY_SLAB_H
-#define MEMORY_SLAB_H
+#ifndef COBALT_MEMORY_SLAB_H
+#define COBALT_MEMORY_SLAB_H
 
 /**
  * @file slab.h
@@ -15,6 +15,10 @@
 
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Opaque slab allocator type
@@ -73,4 +77,8 @@ void cobalt_slab_free(cobalt_slab_t *slab, void *ptr);
 
 /** @} */
 
-#endif /* MEMORY_SLAB_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_MEMORY_SLAB_H */

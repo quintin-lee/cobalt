@@ -1,5 +1,5 @@
-#ifndef MAP_H
-#define MAP_H
+#ifndef COBALT_MAP_H
+#define COBALT_MAP_H
 
 /**
  * @file map.h
@@ -11,6 +11,10 @@
 
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup Map Map Interface
@@ -181,4 +185,8 @@ int cobalt_map_is_empty(cobalt_map_t *map);
 
 /** @} */
 
-#endif /* MAP_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_MAP_H */

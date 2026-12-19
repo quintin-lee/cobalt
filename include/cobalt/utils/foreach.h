@@ -12,6 +12,10 @@
 #include "cobalt/interface/iterator.h"
 #include "cobalt/interface/sequence.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**
  * @brief Iterate over a sequence from beginning to end
  * @param var  Variable name to hold each element (use pointer type)
@@ -38,5 +42,9 @@
                  (var) = (void *)0) {                                                              \
             }                                                                                      \
     } while (0)
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_FOREACH_H */

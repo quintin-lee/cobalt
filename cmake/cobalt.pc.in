@@ -1,10 +1,10 @@
 prefix=@CMAKE_INSTALL_PREFIX@
-exec_prefix=@prefix@
-libdir=@exec_prefix@/lib
-includedir=@prefix@/include
+exec_prefix=${prefix}
+libdir=@CMAKE_INSTALL_FULL_LIBDIR@
+includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
 
 Name: Cobalt
 Description: A comprehensive C framework for building robust applications
-Version:@PROJECT_VERSION@
-Libs: -lcobalt
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lcobalt @COBALT_PC_LIBS@
 Cflags: -I${includedir}

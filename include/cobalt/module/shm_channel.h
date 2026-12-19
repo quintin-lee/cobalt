@@ -13,6 +13,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef enum {
     COBALT_SHM_WAIT_SPIN     = 0, /* 100% spin, zero syscalls (<30ns) */
     COBALT_SHM_WAIT_BLOCKING = 1, /* Direct OS descriptor sleep */
@@ -79,5 +83,9 @@ int cobalt_shm_channel_attach_eventloop(cobalt_shm_channel_t *chan,
                                         void                 *user_data);
 
 int cobalt_shm_channel_detach_eventloop(cobalt_shm_channel_t *chan);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_MODULE_SHM_CHANNEL_H */

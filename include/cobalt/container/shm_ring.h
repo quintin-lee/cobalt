@@ -17,6 +17,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define COBALT_SHM_MAGIC 0x434F425F53484D31ULL /* "COB_SHM1" */
 #define COBALT_SHM_VERSION 1
 
@@ -257,5 +261,9 @@ size_t cobalt_shm_mpmc_slot_size(const cobalt_shm_mpmc_t *mpmc);
  * @return Pointer to underlying shared memory header, or NULL if mpmc is NULL
  */
 cobalt_shm_header_t *cobalt_shm_mpmc_get_header(cobalt_shm_mpmc_t *mpmc);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COBALT_CONTAINER_SHM_RING_H */

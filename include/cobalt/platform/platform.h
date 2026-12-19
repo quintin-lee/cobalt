@@ -1,5 +1,5 @@
-#ifndef PLATFORM_H
-#define PLATFORM_H
+#ifndef COBALT_PLATFORM_H
+#define COBALT_PLATFORM_H
 
 /**
  * @file platform.h
@@ -13,6 +13,10 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Platform identifier enumeration
@@ -69,4 +73,8 @@ cobalt_platform_handle_t cobalt_platform_get_handle(void);
 
 /** @} */
 
-#endif /* PLATFORM_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_PLATFORM_H */

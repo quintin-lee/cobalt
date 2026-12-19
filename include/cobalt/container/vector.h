@@ -1,5 +1,5 @@
-#ifndef VECTOR_H
-#define VECTOR_H
+#ifndef COBALT_VECTOR_H
+#define COBALT_VECTOR_H
 
 /**
  * @file vector.h
@@ -11,6 +11,10 @@
 
 #include "cobalt/interface/sequence.h"
 #include "cobalt/memory/allocator.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @brief Opaque type definition for the dynamic array structure.
@@ -160,4 +164,8 @@ int cobalt_vector_shrink_to_fit(cobalt_vector_t *vec);
 
 /** @} */
 
-#endif /* VECTOR_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_VECTOR_H */

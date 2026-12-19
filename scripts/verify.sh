@@ -18,7 +18,7 @@ COMPILER="${CC:-cc}"
 JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 FILTER=""
 TIMEOUT="120"
-REPEAT="until-pass:2"
+REPEAT="none"
 TAIL_LINES=40
 LOG_DIR=".verify-logs"
 WITH_BENCH=0
@@ -56,7 +56,7 @@ Options:
   --compiler CC         C compiler for fresh configure (default: $CC or cc)
   -R, --filter REGEX    ctest -R test filter
   --timeout SEC         ctest timeout (default: 120)
-  --repeat MODE         ctest --repeat value (default: until-pass:2, "none" disables)
+  --repeat MODE         ctest --repeat value (default: none; pass until-pass:2 to enable)
   --with-bench          Include benchmark ctests in test/unit/sanitizer runs
   --reconfigure         Force re-run cmake configure even if CMakeCache.txt exists
   --tail N              Lines of log to print on failure (default: 40)
@@ -202,7 +202,23 @@ run_ctest() {
 }
 
 abi_check_impl() {
-    local lib="$1/libcobalt.a"
+    local dir="$1"
+    local shared=""
+    for candidate in "$dir"/libcobalt.so "$dir"/libcobalt.so.* "$dir"/libcobalt.dylib; do
+        if [ -f "$candidate" ]; then
+            shared="$candidate"
+            break
+        fi
+    done
+    if [ -n "$shared" ]; then
+        if [ -f "$ROOT/.github/abi-snapshot.txt" ]; then
+            "$ROOT/scripts/check_abi.sh" --lib "$shared" --baseline "$ROOT/.github/abi-snapshot.txt"
+        else
+            "$ROOT/scripts/check_abi.sh" --lib "$shared"
+        fi
+        return $?
+    fi
+    local lib="$dir/libcobalt.a"
     if [ ! -f "$lib" ]; then
         echo "ERROR: $lib not found"
         return 1

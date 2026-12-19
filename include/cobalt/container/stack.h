@@ -1,5 +1,5 @@
-#ifndef STACK_H
-#define STACK_H
+#ifndef COBALT_STACK_H
+#define COBALT_STACK_H
 
 /**
  * @file stack.h
@@ -10,6 +10,10 @@
 
 #include "cobalt/memory/allocator.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup stack Stack (Stack)
@@ -91,4 +95,8 @@ int cobalt_stack_is_empty(const cobalt_stack_t *stack);
 
 /** @} */
 
-#endif /* STACK_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_STACK_H */

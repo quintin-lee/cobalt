@@ -1,5 +1,5 @@
-#ifndef PLATFORM_UTILS_H
-#define PLATFORM_UTILS_H
+#ifndef COBALT_PLATFORM_UTILS_H
+#define COBALT_PLATFORM_UTILS_H
 
 /**
  * @file utils.h
@@ -13,6 +13,10 @@
 
 #include <stdint.h>
 #include <string.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* ========================================================================= */
 /* Alignment helpers                                                          */
@@ -211,4 +215,8 @@ static inline uint64_t cobalt_swap64(uint64_t val)
 
 /** @} */
 
-#endif /* PLATFORM_UTILS_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_PLATFORM_UTILS_H */

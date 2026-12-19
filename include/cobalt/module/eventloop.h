@@ -1,5 +1,5 @@
-#ifndef EVENTLOOP_H
-#define EVENTLOOP_H
+#ifndef COBALT_EVENTLOOP_H
+#define COBALT_EVENTLOOP_H
 
 /**
  * @file eventloop.h
@@ -12,6 +12,10 @@
 #include <cobalt/memory/allocator.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup EventLoop_Module Event Loop Module
@@ -314,4 +318,8 @@ cobalt_buffer_t *cobalt_stream_get_output_buffer(cobalt_stream_t *stream);
 
 /** @} */
 
-#endif /* EVENTLOOP_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_EVENTLOOP_H */

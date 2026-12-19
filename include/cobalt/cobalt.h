@@ -67,4 +67,12 @@
 #include <cobalt/module/taskgraph.h>
 #include <cobalt/module/threadpool.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* COBALT_H */

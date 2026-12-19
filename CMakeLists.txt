@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.14)
 project(Cobalt VERSION 2.8.0 LANGUAGES C)
 
+include(GNUInstallDirs)
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
@@ -59,7 +61,7 @@ find_program(CLANG_TIDY_EXECUTABLE clang-tidy)
 find_program(CLANG_FORMAT_EXECUTABLE clang-format)
 
 # Source files for format/tidy (exclude build/ and tests/)
-file(GLOB_RECURSE ALL_SRC_FILES
+file(GLOB_RECURSE ALL_SRC_FILES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/src/*.c
     ${CMAKE_SOURCE_DIR}/include/**/*.h
 )
@@ -132,25 +134,36 @@ set(SOURCES
 # Main library
 add_library(cobalt ${SOURCES})
 set_target_properties(cobalt PROPERTIES
-    LINK_FLAGS "-Wl,--version-script=${CMAKE_SOURCE_DIR}/cobalt.map"
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
 )
+if(BUILD_SHARED_LIBS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "${CMAKE_SOURCE_DIR}/cobalt.map")
+    target_link_options(cobalt PRIVATE "-Wl,--version-script=${CMAKE_SOURCE_DIR}/cobalt.map")
+endif()
 
 target_include_directories(cobalt PUBLIC
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-if(UNIX AND NOT APPLE)
-    find_library(RT_LIB rt)
-    if(RT_LIB)
-        target_link_libraries(cobalt PUBLIC ${RT_LIB})
-    endif()
+if(NOT WIN32)
+    set(THREADS_PREFER_PTHREAD_FLAG ON)
+    find_package(Threads REQUIRED)
+    target_link_libraries(cobalt PUBLIC Threads::Threads m)
 endif()
-
-# Examples
-if(COBALT_BUILD_EXAMPLES)
-    add_executable(examples_basic_usage examples/basic_usage.c)
-    target_link_libraries(examples_basic_usage cobalt)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(cobalt PUBLIC rt)
+endif()
+set(COBALT_NEEDS_THREADS OFF)
+if(NOT WIN32)
+    set(COBALT_NEEDS_THREADS ON)
+endif()
+if(WIN32)
+    set(COBALT_PC_LIBS "")
+elseif(APPLE)
+    set(COBALT_PC_LIBS "-pthread -lm")
+else()
+    set(COBALT_PC_LIBS "-pthread -lm -lrt")
 endif()
 
 # Tests
@@ -165,29 +178,49 @@ configure_file(
     ${CMAKE_BINARY_DIR}/cobalt.pc
     @ONLY
 )
-install(FILES ${CMAKE_BINARY_DIR}/cobalt.pc DESTINATION lib/pkgconfig)
+install(FILES ${CMAKE_BINARY_DIR}/cobalt.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
 
-# Export targets
-configure_file(
+# Export CMake package config and targets
+include(CMakePackageConfigHelpers)
+set(COBALT_CONFIG_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/Cobalt")
+configure_package_config_file(
     ${CMAKE_SOURCE_DIR}/cmake/cobaltConfig.cmake.in
-    ${CMAKE_BINARY_DIR}/cobaltConfig.cmake
-    @ONLY
+    ${CMAKE_BINARY_DIR}/CobaltConfig.cmake
+    INSTALL_DESTINATION ${COBALT_CONFIG_INSTALL_DIR}
 )
-install(FILES ${CMAKE_BINARY_DIR}/cobaltConfig.cmake DESTINATION cmake/Cobalt)
+write_basic_package_version_file(
+    ${CMAKE_BINARY_DIR}/CobaltConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+install(FILES
+    ${CMAKE_BINARY_DIR}/CobaltConfig.cmake
+    ${CMAKE_BINARY_DIR}/CobaltConfigVersion.cmake
+    DESTINATION ${COBALT_CONFIG_INSTALL_DIR}
+)
+install(EXPORT CobaltTargets
+    FILE CobaltTargets.cmake
+    NAMESPACE Cobalt::
+    DESTINATION ${COBALT_CONFIG_INSTALL_DIR}
+)
 
 # Install headers
-install(DIRECTORY include/cobalt DESTINATION include)
+install(DIRECTORY include/cobalt DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 # Install library
 install(TARGETS cobalt
     EXPORT CobaltTargets
-    LIBRARY DESTINATION lib
-    ARCHIVE DESTINATION lib
-    RUNTIME DESTINATION bin
-    INCLUDES DESTINATION include
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
-# Additional examples
+# Examples
+if(COBALT_BUILD_EXAMPLES)
+    add_executable(examples_basic_usage examples/basic_usage.c)
+    target_link_libraries(examples_basic_usage cobalt)
+
 add_executable(examples_object_oriented examples/object_oriented.c)
 target_link_libraries(examples_object_oriented cobalt)
 
@@ -240,6 +273,7 @@ add_executable(examples_concurrent_demo examples/concurrent_demo.c)
 target_link_libraries(examples_concurrent_demo cobalt pthread)
 target_link_libraries(examples_simple_server cobalt)
 endif()
+endif()
 
 # ============================================================
 # clang-tidy & clang-format integration
@@ -254,6 +288,19 @@ if(CLANG_TIDY_EXECUTABLE)
         COMMENT "Running clang-tidy checks..."
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     )
+
+    # Auto-run tidy after building cobalt library when requested
+    if(COBALT_RUN_TIDY)
+        add_custom_command(
+            TARGET cobalt POST_BUILD
+            COMMAND ${CLANG_TIDY_EXECUTABLE}
+                -p ${CMAKE_BINARY_DIR}
+                --config-file=${CMAKE_SOURCE_DIR}/.clang-tidy
+                ${ALL_SRC_FILES}
+            COMMENT "Running clang-tidy checks..."
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        )
+    endif()
 else()
     message(WARNING "clang-tidy not found. Install it or skip: cmake --build . --target tidy")
 endif()

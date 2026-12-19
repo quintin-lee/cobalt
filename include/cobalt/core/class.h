@@ -1,5 +1,5 @@
-#ifndef CLASS_H
-#define CLASS_H
+#ifndef COBALT_CLASS_H
+#define COBALT_CLASS_H
 
 /**
  * @file class.h
@@ -14,6 +14,10 @@
 #include "cobalt/memory/allocator.h"
 #include "object.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /** @brief Forward declaration of the method structure */
 typedef struct cobalt_method cobalt_method_t;
@@ -147,4 +151,8 @@ void cobalt_class_destroy(cobalt_class_t *cls);
 
 /** @} */
 
-#endif /* CLASS_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_CLASS_H */

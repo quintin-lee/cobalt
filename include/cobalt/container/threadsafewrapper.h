@@ -1,5 +1,5 @@
-#ifndef THREADSAFE_WRAPPER_H
-#define THREADSAFE_WRAPPER_H
+#ifndef COBALT_THREADSAFE_WRAPPER_H
+#define COBALT_THREADSAFE_WRAPPER_H
 
 /**
  * @file threadsafewrapper.h
@@ -28,6 +28,10 @@
 #include "cobalt/memory/allocator.h"
 #include "cobalt/platform/thread.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* ======================================================================== */
 /* Thread-Safe Vector                                                        */
@@ -581,4 +585,8 @@ size_t cobalt_tsset_size(const cobalt_tsset_t *s);
  */
 int cobalt_tsset_is_empty(const cobalt_tsset_t *s);
 
-#endif /* THREADSAFE_WRAPPER_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_THREADSAFE_WRAPPER_H */

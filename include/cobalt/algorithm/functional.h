@@ -1,5 +1,5 @@
-#ifndef FUNCTIONAL_H
-#define FUNCTIONAL_H
+#ifndef COBALT_FUNCTIONAL_H
+#define COBALT_FUNCTIONAL_H
 
 /**
  * @file functional.h
@@ -8,6 +8,10 @@
 
 #include "cobalt/algorithm/sort.h"
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
  * @defgroup Functional_Module Functional and Algorithm Module
@@ -159,4 +163,8 @@ void *cobalt_fold(
 
 /** @} */
 
-#endif /* FUNCTIONAL_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* COBALT_FUNCTIONAL_H */
