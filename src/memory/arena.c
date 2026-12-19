@@ -19,10 +19,22 @@
 #include "cobalt/memory/arena.h"
 #include "cobalt/memory/allocator.h"
 #include <stdalign.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define COBALT_ARENA_MIN_CHUNK_SIZE 4096
+
+/* Round `value` up to max_align_t alignment; returns 0 on overflow. */
+static size_t arena_align_up(size_t value)
+{
+    const size_t alignment = alignof(max_align_t);
+    if (value > SIZE_MAX - (alignment - 1)) {
+        return 0;
+    }
+    return (value + alignment - 1) & ~(alignment - 1);
+}
 
 /**
  * @brief Singly-linked memory block backing the arena
@@ -79,7 +91,11 @@ cobalt_arena_t *cobalt_arena_create_with_allocator(size_t initial_size, cobalt_a
 
     size_t chunk_cap = initial_size > 0 ? initial_size : COBALT_ARENA_MIN_CHUNK_SIZE;
     /* Ensure chunk_cap is aligned to max_align_t */
-    chunk_cap = (chunk_cap + alignof(max_align_t) - 1) & ~(alignof(max_align_t) - 1);
+    chunk_cap = arena_align_up(chunk_cap);
+    if (chunk_cap == 0 || chunk_cap > SIZE_MAX - sizeof(arena_chunk_t)) {
+        alloc->free(alloc, arena);
+        return NULL;
+    }
 
     arena_chunk_t *chunk = (arena_chunk_t *)alloc->alloc(alloc, sizeof(arena_chunk_t) + chunk_cap);
     if (!chunk) {
@@ -137,7 +153,10 @@ void *cobalt_arena_alloc(cobalt_arena_t *arena, size_t size)
     }
 
     /* Align size to max_align_t so the returned pointer works for any C type */
-    size_t aligned_size = (size + alignof(max_align_t) - 1) & ~(alignof(max_align_t) - 1);
+    size_t aligned_size = arena_align_up(size);
+    if (aligned_size == 0) {
+        return NULL;
+    }
 
     /* Fast path: allocate from current chunk */
     if (arena->current && (arena->current->capacity - arena->current->used >= aligned_size)) {
@@ -158,7 +177,10 @@ void *cobalt_arena_alloc(cobalt_arena_t *arena, size_t size)
     /* Slow path: allocate new chunk without relocating previously allocated chunks */
     size_t new_cap =
         aligned_size > arena->default_chunk_size ? aligned_size : arena->default_chunk_size;
-    new_cap = (new_cap + alignof(max_align_t) - 1) & ~(alignof(max_align_t) - 1);
+    new_cap = arena_align_up(new_cap);
+    if (new_cap == 0 || new_cap > SIZE_MAX - sizeof(arena_chunk_t)) {
+        return NULL;
+    }
 
     arena_chunk_t *new_chunk =
         (arena_chunk_t *)arena->alloc->alloc(arena->alloc, sizeof(arena_chunk_t) + new_cap);
@@ -177,7 +199,11 @@ void *cobalt_arena_alloc(cobalt_arena_t *arena, size_t size)
         arena->chunks   = new_chunk;
     }
     arena->current = new_chunk;
-    arena->total_allocated += new_cap;
+    if (new_cap > SIZE_MAX - arena->total_allocated) {
+        arena->total_allocated = SIZE_MAX;
+    } else {
+        arena->total_allocated += new_cap;
+    }
 
     return new_chunk->data;
 }

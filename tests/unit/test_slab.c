@@ -5,8 +5,11 @@
 
 #include "cobalt/memory/slab.h"
 #include "test_framework.h"
+#include <stdalign.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 void test_slab_basic(void)
 {
@@ -97,6 +100,79 @@ void test_slab_null_safe(void)
     printf("  Null safety: OK\n");
 }
 
+typedef struct {
+    cobalt_allocator_t base;
+    int                alloc_calls;
+    int                free_calls;
+    int                fail_at;
+} slab_fail_alloc_t;
+
+static void *slab_fail_alloc(cobalt_allocator_t *self, size_t size)
+{
+    slab_fail_alloc_t *ctx = (slab_fail_alloc_t *)self;
+    ctx->alloc_calls++;
+    if (ctx->fail_at > 0 && ctx->alloc_calls >= ctx->fail_at) {
+        return NULL;
+    }
+    return malloc(size);
+}
+
+static void slab_fail_free(cobalt_allocator_t *self, void *ptr)
+{
+    slab_fail_alloc_t *ctx = (slab_fail_alloc_t *)self;
+    ctx->free_calls++;
+    free(ptr);
+}
+
+static void *slab_fail_realloc(cobalt_allocator_t *self, void *ptr, size_t size)
+{
+    (void)self;
+    return realloc(ptr, size);
+}
+
+void test_slab_oom_cleanup(void)
+{
+    printf("Testing slab partial-construction cleanup...\n");
+
+    slab_fail_alloc_t *ctx = (slab_fail_alloc_t *)calloc(1, sizeof(*ctx));
+    TEST_ASSERT(ctx != NULL);
+    ctx->base.alloc   = slab_fail_alloc;
+    ctx->base.free    = slab_fail_free;
+    ctx->base.realloc = slab_fail_realloc;
+    ctx->fail_at      = 3; /* slab control + class 0 succeed, class 1 fails */
+
+    size_t sizes[]  = {16, 32};
+    size_t counts[] = {4, 4};
+    TEST_ASSERT(cobalt_slab_create_with_allocator(sizes, counts, 2, &ctx->base) == NULL);
+    TEST_ASSERT(ctx->alloc_calls == 3);
+    /* Both the slab control block and class 0 memory must be released. */
+    TEST_ASSERT(ctx->free_calls == 2);
+    free(ctx);
+
+    printf("  Partial-construction cleanup: OK\n");
+}
+
+void test_slab_overflow_and_alignment(void)
+{
+    printf("Testing slab overflow and alignment guards...\n");
+
+    size_t huge_sizes[]  = {SIZE_MAX};
+    size_t huge_counts[] = {2};
+    TEST_ASSERT(cobalt_slab_create(huge_sizes, huge_counts, 1) == NULL);
+
+    size_t         sizes[]  = {2};
+    size_t         counts[] = {2};
+    cobalt_slab_t *slab     = cobalt_slab_create(sizes, counts, 1);
+    TEST_ASSERT(slab != NULL);
+    void *p = cobalt_slab_alloc(slab, 2);
+    TEST_ASSERT(p != NULL);
+    TEST_ASSERT(((uintptr_t)p % alignof(max_align_t)) == 0);
+    cobalt_slab_free(slab, p);
+    cobalt_slab_destroy(slab);
+
+    printf("  Overflow and alignment guards: OK\n");
+}
+
 void test_slab(void)
 {
     printf("Testing slab allocator...\n");
@@ -104,6 +180,7 @@ void test_slab(void)
     test_slab_class_fit();
     test_slab_reuse();
     test_slab_null_safe();
+    test_slab_oom_cleanup();
+    test_slab_overflow_and_alignment();
     printf("  Slab tests completed\n");
 }
-

@@ -163,6 +163,22 @@ void test_arena_with_allocator(void)
     printf("  Arena allocator injection boundary: OK\n");
 }
 
+void test_arena_overflow_guard(void)
+{
+    printf("Testing arena overflow guards...\n");
+
+    TEST_ASSERT(cobalt_arena_create(SIZE_MAX) == NULL);
+
+    cobalt_arena_t *arena = cobalt_arena_create(64);
+    TEST_ASSERT(arena != NULL);
+    TEST_ASSERT(cobalt_arena_alloc(arena, SIZE_MAX) == NULL);
+    TEST_ASSERT(cobalt_arena_alloc(arena, SIZE_MAX - 8) == NULL);
+    TEST_ASSERT(cobalt_arena_alloc(arena, 1) != NULL);
+    cobalt_arena_destroy(arena);
+
+    printf("  Arena overflow guards: OK\n");
+}
+
 void test_arena(void)
 {
     printf("Testing arena...\n");
@@ -172,5 +188,6 @@ void test_arena(void)
     test_arena_alignment();
     test_arena_pointer_stability();
     test_arena_with_allocator();
+    test_arena_overflow_guard();
     printf("  Arena tests completed\n");
 }

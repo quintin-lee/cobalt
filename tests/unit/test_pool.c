@@ -5,8 +5,10 @@
 
 #include "cobalt/memory/pool.h"
 #include "test_framework.h"
-#include <stdio.h>
+#include <stdalign.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 void test_pool_create_alloc(void)
 {
@@ -98,11 +100,14 @@ void test_pool_alignment(void)
     for (int i = 0; i < 4; i++) {
         void *ptr = cobalt_pool_alloc(pool);
         TEST_ASSERT(ptr != NULL);
-        TEST_ASSERT(((uintptr_t)ptr % 8) == 0);
+        TEST_ASSERT(((uintptr_t)ptr % alignof(max_align_t)) == 0);
     }
 
     cobalt_pool_destroy(pool);
-    printf("  Alignment: OK\n");
+
+    TEST_ASSERT(cobalt_pool_create(SIZE_MAX, 2) == NULL);
+    TEST_ASSERT(cobalt_pool_create(16, SIZE_MAX) == NULL);
+    printf("  Alignment and overflow guards: OK\n");
 }
 
 void test_pool(void)
@@ -115,4 +120,3 @@ void test_pool(void)
     test_pool_alignment();
     printf("  Pool tests completed\n");
 }
-

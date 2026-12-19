@@ -5,6 +5,8 @@
 
 #include "cobalt/memory/pool.h"
 #include "cobalt/memory/allocator.h"
+#include <stdalign.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -47,16 +49,25 @@ cobalt_pool_create_with_allocator(size_t block_size, size_t block_count, cobalt_
     if (block_size == 0 || block_count == 0 || !alloc) {
         return NULL;
     }
-    if (block_size < sizeof(void *)) {
-        block_size = sizeof(void *);
+    const size_t alignment = alignof(max_align_t);
+    if (block_size < alignment) {
+        block_size = alignment;
     }
+    if (block_size > SIZE_MAX - (alignment - 1)) {
+        return NULL;
+    }
+    block_size = (block_size + alignment - 1) & ~(alignment - 1);
+    if (block_size == 0 || block_count > SIZE_MAX / block_size) {
+        return NULL;
+    }
+    size_t total_size = block_size * block_count;
 
     cobalt_pool_t *pool = (cobalt_pool_t *)alloc->alloc(alloc, sizeof(cobalt_pool_t));
     if (!pool) {
         return NULL;
     }
 
-    pool->memory = alloc->alloc(alloc, block_size * block_count);
+    pool->memory = alloc->alloc(alloc, total_size);
     if (!pool->memory) {
         alloc->free(alloc, pool);
         return NULL;

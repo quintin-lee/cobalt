@@ -1,4 +1,3 @@
-#include <stdint.h>
 /**
  * @file slab.c
  * @brief Object-caching slab allocator implementation
@@ -13,6 +12,9 @@
 
 #include "cobalt/memory/allocator.h"
 #include "cobalt/memory/slab.h"
+#include <stdalign.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -23,6 +25,15 @@
  *          with reasonable stack/static allocation for the class array.
  */
 #define COBALT_SLAB_MAX_CLASSES 16
+
+/* Round `value` up to a power-of-two alignment; returns 0 on overflow. */
+static size_t slab_align_up(size_t value, size_t alignment)
+{
+    if (value > SIZE_MAX - (alignment - 1)) {
+        return 0;
+    }
+    return (value + alignment - 1) & ~(alignment - 1);
+}
 
 /**
  * @brief Internal slab class descriptor
@@ -127,27 +138,42 @@ cobalt_slab_t *cobalt_slab_create_with_allocator(const size_t       *sizes,
         return NULL;
     }
     memset(slab, 0, sizeof(cobalt_slab_t));
+    /* Publish the allocator before any failure path can reach destroy. */
+    slab->alloc = alloc;
 
+    const size_t min_alignment = alignof(max_align_t);
     for (size_t i = 0; i < class_count; i++) {
         size_t bs = sizes[i];
-        if (bs < sizeof(void *)) {
-            bs = sizeof(void *);
+        if (bs < min_alignment) {
+            bs = min_alignment;
+        }
+        bs = slab_align_up(bs, min_alignment);
+        if (bs == 0) {
+            cobalt_slab_destroy(slab);
+            return NULL;
         }
         size_t cnt = counts[i];
         if (cnt == 0) {
             cnt = 16;
+        }
+        if (cnt > SIZE_MAX / bs) {
+            cobalt_slab_destroy(slab);
+            return NULL;
         }
 
         cobalt_slab_class_t *cls = &slab->classes[i];
         cls->block_size          = bs;
         cls->block_count         = cnt;
         cls->free_count          = cnt;
-        cls->memory              = alloc->alloc(alloc, bs * cnt);
+        size_t total             = bs * cnt;
+        cls->memory              = alloc->alloc(alloc, total);
         if (!cls->memory) {
             cobalt_slab_destroy(slab);
             return NULL;
         }
-        memset(cls->memory, 0, bs * cnt);
+        /* Track each class as soon as its memory is owned by the slab. */
+        slab->class_count = i + 1;
+        memset(cls->memory, 0, total);
 
         /* Build free-list: link each block's first sizeof(void *) bytes to the next block */
         cls->free_list      = cls->memory;
@@ -160,8 +186,6 @@ cobalt_slab_t *cobalt_slab_create_with_allocator(const size_t       *sizes,
         *last       = NULL;
     }
 
-    slab->class_count = class_count;
-    slab->alloc       = alloc;
     return slab;
 }
 
