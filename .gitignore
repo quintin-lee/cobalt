@@ -112,6 +112,7 @@ __pycache__/
 *.tmp
 .omp/
 .omo/
+.kilocode/
 *.temp
 build-asan/
 
