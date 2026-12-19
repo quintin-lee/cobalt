@@ -125,3 +125,7 @@ tests/research/results/
 
 # --- AI ---
 AGENTS.md
+
+# Verification logs
+.verify-logs/
+.benchmarks/

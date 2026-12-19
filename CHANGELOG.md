@@ -15,6 +15,9 @@
   File-static `json_*` helpers in `json_parse.c` are unchanged (linkage-internal).
 
 ### Added
+- **Verification helper (`scripts/verify.sh`)**: unified build/test/format/tidy/ABI/sanitizer/
+  coverage/bench actions with `-q` (one line per step) and `-qq` (silent on success) modes;
+  full logs are written to `.verify-logs/` and only the failing step's tail is printed.
 - **Compile-time layout invariants**: added `_Static_assert` checks for the object header
   (`cobalt_object_t`), `cobalt_sequence_t` vtable start, `cobalt_atomic_t` size, and the SHM
   frame/header cache-line/MPMC slot offsets (`shm_ring.h`).

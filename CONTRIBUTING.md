@@ -33,6 +33,21 @@ Thank you for your interest in contributing to Cobalt!
 - snake_case for functions/variables
 - Include guards on all headers
 
+## Verification Helper
+
+Use `scripts/verify.sh` for a low-noise local gate (full logs under `.verify-logs/`):
+
+```bash
+./scripts/verify.sh -q check           # format + build + unit tests + ABI check
+./scripts/verify.sh -q build unit      # build and run unit tests only
+./scripts/verify.sh -q format tidy abi # static checks and symbol audit
+./scripts/verify.sh -q asan            # sanitizer run (also: ubsan, tsan, valgrind)
+./scripts/verify.sh -q coverage        # coverage build + threshold check
+./scripts/verify.sh -qq check          # completely silent on success
+```
+
+On failure the script prints the failing step's log path and last 40 lines (`--tail N` to tune).
+
 ## Testing
 
 All changes must pass existing tests:
