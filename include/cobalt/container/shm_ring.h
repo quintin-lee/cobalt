@@ -40,6 +40,11 @@ typedef struct {
     uint16_t flags;  /* Frame flags (COBALT_SHM_FRAME_*) */
 } cobalt_shm_frame_t;
 
+_Static_assert(sizeof(cobalt_shm_frame_t) == 8,
+               "cobalt_shm_frame_t must stay 8 bytes (COBALT_SHM_ALIGN)");
+_Static_assert((sizeof(cobalt_shm_frame_t) % COBALT_SHM_ALIGN) == 0,
+               "cobalt_shm_frame_t must stay aligned to COBALT_SHM_ALIGN");
+
 /**
  * @brief Shared memory region header with cacheline-isolated cursors and metadata.
  */
@@ -69,6 +74,16 @@ typedef struct {
     _Atomic uint32_t waiting_writers;
     uint8_t          state_padding[52];
 } cobalt_shm_header_t;
+
+/* Cache-line isolation invariants relied on by the lock-free ring protocol. */
+_Static_assert(offsetof(cobalt_shm_header_t, heartbeat) % 64 == 0,
+               "heartbeat must start on its own cache line");
+_Static_assert(offsetof(cobalt_shm_header_t, write_cursor) % 64 == 0,
+               "write_cursor must start on its own cache line");
+_Static_assert(offsetof(cobalt_shm_header_t, read_cursor) % 64 == 0,
+               "read_cursor must start on its own cache line");
+_Static_assert(offsetof(cobalt_shm_header_t, channel_state) % 64 == 0,
+               "channel_state must start on its own cache line");
 
 /**
  * @brief Opaque handle for local SPSC ring buffer operations.
@@ -164,6 +179,9 @@ typedef struct {
     uint32_t             reserved;   /* Padding to 16 bytes */
     uint8_t              payload[];  /* Variable user payload up to slot_size */
 } cobalt_shm_mpmc_slot_t;
+
+_Static_assert(offsetof(cobalt_shm_mpmc_slot_t, payload) == 16,
+               "cobalt_shm_mpmc_slot_t payload offset must stay 16 bytes");
 
 /**
  * @brief Opaque handle for local MPMC ring buffer operations.

@@ -14,6 +14,20 @@
   the rename removes no snapshot symbol. Docs (`docs/API/*`, `docs/SPEC/*`) updated to match.
   File-static `json_*` helpers in `json_parse.c` are unchanged (linkage-internal).
 
+### Added
+- **Compile-time layout invariants**: added `_Static_assert` checks for the object header
+  (`cobalt_object_t`), `cobalt_sequence_t` vtable start, `cobalt_atomic_t` size, and the SHM
+  frame/header cache-line/MPMC slot offsets (`shm_ring.h`).
+
+### Changed
+- **Single vector layout definition**: removed the duplicated `cobalt_vector_impl_t` mirror struct
+  in `src/container/vector.c`; the opaque `struct cobalt_vector` is the only layout, guarded by a
+  `base` offset-0 static assert.
+- **Stronger ABI CI gate**: `abi-check` now snapshots all exported symbol kinds
+  (`T/D/R/B/W/V`) and fails on any exported global symbol lacking the `cobalt_` prefix.
+- **Docs**: documented the container ownership model and the void-returning interface error
+  contract in `docs/API_STABILITY.md`.
+
 ## v2.8.0 (2026-12-12) — Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & Concurrency Hardening
 
 ### Added

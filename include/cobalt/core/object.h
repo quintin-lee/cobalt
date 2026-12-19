@@ -29,6 +29,11 @@ typedef struct cobalt_object {
     cobalt_class_t *class;      /**< Class pointer for RTTI and method dispatch */
 } cobalt_object_t;
 
+_Static_assert(offsetof(cobalt_object_t, ref_count) == 0,
+               "cobalt_object_t::ref_count must remain at offset 0");
+_Static_assert(offsetof(cobalt_object_t, class) > offsetof(cobalt_object_t, ref_count),
+               "cobalt_object_t::class must follow ref_count");
+
 /**
  * @brief Increase the reference count of an object
  *

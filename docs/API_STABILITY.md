@@ -35,6 +35,20 @@ Cobalt follows [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 - JSON parsing/serialization API is stable but the internal `json_node_t` representation is opaque.
 - Event loop API (`cobalt_eventloop_*`, `cobalt_stream_*`) and ThreadPool API (`cobalt_threadpool_*`, `cobalt_waitgroup_*`) are stable within a MAJOR version.
 
+## Container Ownership & Error Contract
+
+- Containers store **non-owning** `void *` element pointers. Destroying a container
+  (`cobalt_vector_destroy`, `cobalt_hashmap_destroy`, ...) frees only the container's own
+  internal storage; it never frees the objects referenced by its elements. Callers own element
+  lifetime and must keep elements alive for as long as the container references them.
+- Reference-counted `cobalt_object_t` instances are freed when their last reference is released
+  (`cobalt_object_unref`).
+- Some interface slots return `void` for ABI stability (e.g. `cobalt_sequence_t::add`). They cannot
+  carry an error code directly: failures are recorded in the thread-local error state
+  (`cobalt_error_get()`), and `cobalt_sequence_add()` additionally detects failure by comparing
+  size before and after the call. On trusted paths, prefer the error-returning concrete APIs
+  (`cobalt_vector_push()`, `cobalt_hashmap_put()`, ...).
+
 ## What is NOT Covered
 
 - Example programs and benchmarks are not part of the public API.

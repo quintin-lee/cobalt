@@ -264,8 +264,24 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      - name: Check exported symbols are prefixed
+        run: |
+          bad=$(nm -g --defined-only build/libcobalt.a \
+            | awk '$2 ~ /^[TDBRWV]$/ && $3 !~ /^cobalt_/ {print $2, $3}' \
+            | sort -u || true)
+          if [ -n "$bad" ]; then
+            echo "ERROR: Exported global symbols without the cobalt_ prefix:"
+            echo "$bad"
+            exit 1
+          fi
+
       - name: Dump current ABI symbols
-        run: nm build/libcobalt.a | grep " T cobalt_" | sort > .abi-current.txt
+        run: |
+          # Track text, data, rodata and weak symbols (not just T) so
+          # removing or retyping any exported cobalt_* symbol is caught.
+          nm -g --defined-only build/libcobalt.a \
+            | grep -E ' [TDBRWV] cobalt_' \
+            | sort > .abi-current.txt
 
       - name: Download previous ABI snapshot
         uses: actions/download-artifact@v4

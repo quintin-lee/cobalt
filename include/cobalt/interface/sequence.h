@@ -82,6 +82,9 @@ struct cobalt_sequence {
     void *(*get_at_index)(cobalt_sequence_t *self, size_t index);
 };
 
+_Static_assert(offsetof(cobalt_sequence_t, size) == 0,
+               "cobalt_sequence_t vtable must start with the size slot at offset 0");
+
 /**
  * @brief Create a sequence instance
  * @param initial_capacity The initial capacity of the sequence

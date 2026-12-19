@@ -23,6 +23,9 @@ typedef struct cobalt_atomic {
     _Atomic int value; /**< The actual atomic integer value */
 } cobalt_atomic_t;
 
+_Static_assert(sizeof(cobalt_atomic_t) == sizeof(int),
+               "cobalt_atomic_t must stay layout-compatible with a single int");
+
 /**
  * @brief Create and initialize an atomic variable
  * @param initial Initial integer value

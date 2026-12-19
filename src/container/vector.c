@@ -10,36 +10,29 @@
 #include "cobalt/interface/iterator.h"
 #include "cobalt/memory/allocator.h"
 #include "cobalt/runtime/error.h"
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 /**
- * @brief Internal dynamic array structure, used to hide specific implementation details
- */
-typedef struct {
-    cobalt_sequence_t base; /**< Base sequence interface, must be placed at the beginning of the
-                               structure to support polymorphic conversion */
-    cobalt_allocator_t *alloc;
-    void              **items;
-    size_t              capacity;
-    size_t              size;
-} cobalt_vector_impl_t;
-
-/**
- * @brief Public opaque type layout — matches cobalt_vector_impl_t exactly.
- * @details This definition lives in the .c file so users cannot access
- *          vector internals. The cast from cobalt_vector_t* to
- *          cobalt_vector_impl_t* is safe because both share the same
- *          starting cobalt_sequence_t base.
+ * @brief Internal dynamic array structure, hidden from public headers.
+ * @details Defined only in this translation unit so users cannot access
+ *          vector internals; they interact through cobalt_vector_t and its
+ *          public API. A single layout definition avoids keeping two mirror
+ *          structs in sync.
  */
 struct cobalt_vector {
-    cobalt_sequence_t   base;
-    cobalt_allocator_t *alloc;
-    void              **items;
-    size_t              capacity;
-    size_t              size;
+    cobalt_sequence_t base;       /**< Base sequence interface; must be first for polymorphic
+                                     conversion to cobalt_sequence_t* */
+    cobalt_allocator_t *alloc;    /**< Allocator owning items and this struct */
+    void              **items;    /**< Backing array of non-owning element pointers */
+    size_t              capacity; /**< Number of slots in items */
+    size_t              size;     /**< Number of live elements */
 };
+
+_Static_assert(offsetof(cobalt_vector_t, base) == 0,
+               "cobalt_vector_t::base must remain at offset 0 for interface casts");
 
 /* ========================================================================= */
 /* Sequence Interface specific implementation                                  */
@@ -52,7 +45,7 @@ struct cobalt_vector {
  */
 static size_t vector_size_seq(cobalt_sequence_t *self)
 {
-    cobalt_vector_impl_t *vec = (cobalt_vector_impl_t *)self;
+    cobalt_vector_t *vec = (cobalt_vector_t *)self;
     return vec->size;
 }
 
@@ -63,7 +56,7 @@ static size_t vector_size_seq(cobalt_sequence_t *self)
  */
 static int vector_is_empty_seq(cobalt_sequence_t *self)
 {
-    cobalt_vector_impl_t *vec = (cobalt_vector_impl_t *)self;
+    cobalt_vector_t *vec = (cobalt_vector_t *)self;
     return vec->size == 0;
 }
 
@@ -75,7 +68,7 @@ static int vector_is_empty_seq(cobalt_sequence_t *self)
  * When the capacity is insufficient, it will automatically expand using a 2x strategy.
  * If memory allocation fails, the COBALT_ERROR_OUT_OF_MEMORY error will be set.
  */
-static int vector_push_internal(cobalt_vector_impl_t *vec, void *item)
+static int vector_push_internal(cobalt_vector_t *vec, void *item)
 {
     // Check if expansion is needed
     if (vec->size >= vec->capacity) {
@@ -115,7 +108,7 @@ static int vector_push_internal(cobalt_vector_impl_t *vec, void *item)
  */
 static void vector_add_seq(cobalt_sequence_t *self, void *item)
 {
-    (void)vector_push_internal((cobalt_vector_impl_t *)self, item);
+    (void)vector_push_internal((cobalt_vector_t *)self, item);
 }
 
 /**
@@ -128,7 +121,7 @@ static void vector_add_seq(cobalt_sequence_t *self, void *item)
  */
 static void vector_remove_seq(cobalt_sequence_t *self, void *item)
 {
-    cobalt_vector_impl_t *vec = (cobalt_vector_impl_t *)self;
+    cobalt_vector_t *vec = (cobalt_vector_t *)self;
     if (!vec || !item) {
         return;
     }
@@ -151,7 +144,7 @@ static void vector_remove_seq(cobalt_sequence_t *self, void *item)
  */
 static void *vector_get_at_index_seq(cobalt_sequence_t *self, size_t index)
 {
-    cobalt_vector_impl_t *vec = (cobalt_vector_impl_t *)self;
+    cobalt_vector_t *vec = (cobalt_vector_t *)self;
     if (index >= vec->size) {
         return NULL;
     }
@@ -160,7 +153,7 @@ static void *vector_get_at_index_seq(cobalt_sequence_t *self, size_t index)
 
 static cobalt_iterator_t *vector_iterator_seq(cobalt_sequence_t *self)
 {
-    cobalt_vector_impl_t *vec = (cobalt_vector_impl_t *)self;
+    cobalt_vector_t *vec = (cobalt_vector_t *)self;
     return cobalt_iterator_new((cobalt_sequence_t *)vec);
 }
 
@@ -182,8 +175,7 @@ cobalt_vector_t *cobalt_vector_create_with_allocator(size_t              initial
     if (!alloc) {
         return NULL;
     }
-    cobalt_vector_impl_t *vec =
-        (cobalt_vector_impl_t *)alloc->alloc(alloc, sizeof(cobalt_vector_impl_t));
+    cobalt_vector_t *vec = (cobalt_vector_t *)alloc->alloc(alloc, sizeof(cobalt_vector_t));
     if (!vec) {
         return NULL;
     }
@@ -214,7 +206,7 @@ cobalt_vector_t *cobalt_vector_create_with_allocator(size_t              initial
 void cobalt_vector_destroy(cobalt_vector_t *vec)
 {
     if (vec) {
-        cobalt_vector_impl_t *impl = (cobalt_vector_impl_t *)vec;
+        cobalt_vector_t *impl = (cobalt_vector_t *)vec;
         impl->alloc->free(impl->alloc, impl->items);
         impl->alloc->free(impl->alloc, impl);
     }
@@ -230,9 +222,9 @@ int cobalt_vector_push(cobalt_vector_t *vec, void *item)
         return -1;
     }
     // Reuse the sequence interface addition logic.
-    // The cast is safe: cobalt_vector_impl_t and struct cobalt_vector
+    // The cast is safe: cobalt_vector_t and struct cobalt_vector
     // share the same cobalt_sequence_t base at offset 0.
-    return vector_push_internal((cobalt_vector_impl_t *)vec, item);
+    return vector_push_internal((cobalt_vector_t *)vec, item);
 }
 
 /**
@@ -244,7 +236,7 @@ void *cobalt_vector_get(const cobalt_vector_t *vec, size_t index)
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return NULL;
     }
-    cobalt_vector_impl_t *impl = (cobalt_vector_impl_t *)vec;
+    cobalt_vector_t *impl = (cobalt_vector_t *)vec;
     if (index >= impl->size) {
         cobalt_error_set(NULL, COBALT_ERROR_OUT_OF_BOUNDS);
         return NULL;
@@ -253,7 +245,7 @@ void *cobalt_vector_get(const cobalt_vector_t *vec, size_t index)
 }
 void *cobalt_vector_get_unchecked(const cobalt_vector_t *vec, size_t index)
 {
-    cobalt_vector_impl_t *impl = (cobalt_vector_impl_t *)vec;
+    cobalt_vector_t *impl = (cobalt_vector_t *)vec;
     return impl->items[index];
 }
 
@@ -262,11 +254,11 @@ void *cobalt_vector_get_unchecked(const cobalt_vector_t *vec, size_t index)
  */
 int cobalt_vector_set(cobalt_vector_t *vec, size_t index, void *item)
 {
-    if (!vec || index >= ((cobalt_vector_impl_t *)vec)->size) {
+    if (!vec || index >= ((cobalt_vector_t *)vec)->size) {
         cobalt_error_set(NULL, COBALT_ERROR_INVALID_ARGUMENT);
         return -1;
     }
-    ((cobalt_vector_impl_t *)vec)->items[index] = item;
+    ((cobalt_vector_t *)vec)->items[index] = item;
     return 0;
 }
 
@@ -275,10 +267,10 @@ int cobalt_vector_set(cobalt_vector_t *vec, size_t index, void *item)
  */
 void cobalt_vector_remove_at(cobalt_vector_t *vec, size_t index)
 {
-    if (!vec || index >= ((cobalt_vector_impl_t *)vec)->size) {
+    if (!vec || index >= ((cobalt_vector_t *)vec)->size) {
         return;
     }
-    cobalt_vector_impl_t *impl = (cobalt_vector_impl_t *)vec;
+    cobalt_vector_t *impl = (cobalt_vector_t *)vec;
     memmove(
         impl->items + index, impl->items + index + 1, (impl->size - index - 1) * sizeof(void *));
     impl->size--;
@@ -289,7 +281,7 @@ void cobalt_vector_remove_at(cobalt_vector_t *vec, size_t index)
  */
 size_t cobalt_vector_size(const cobalt_vector_t *vec)
 {
-    return vec ? ((cobalt_vector_impl_t *)vec)->size : 0;
+    return vec ? ((cobalt_vector_t *)vec)->size : 0;
 }
 
 /**
@@ -297,14 +289,14 @@ size_t cobalt_vector_size(const cobalt_vector_t *vec)
  */
 int cobalt_vector_is_empty(const cobalt_vector_t *vec)
 {
-    return vec && ((cobalt_vector_impl_t *)vec)->size == 0;
+    return vec && ((cobalt_vector_t *)vec)->size == 0;
 }
 /**
  * @brief Get the current capacity of the dynamic array
  */
 size_t cobalt_vector_capacity(const cobalt_vector_t *vec)
 {
-    return vec ? ((cobalt_vector_impl_t *)vec)->capacity : 0;
+    return vec ? ((cobalt_vector_t *)vec)->capacity : 0;
 }
 
 /**
@@ -315,7 +307,7 @@ int cobalt_vector_reserve(cobalt_vector_t *vec, size_t n)
     if (!vec) {
         return -1;
     }
-    cobalt_vector_impl_t *impl = (cobalt_vector_impl_t *)vec;
+    cobalt_vector_t *impl = (cobalt_vector_t *)vec;
     if (impl->capacity >= n) {
         return 0;
     }
@@ -339,7 +331,7 @@ int cobalt_vector_shrink_to_fit(cobalt_vector_t *vec)
     if (!vec) {
         return -1;
     }
-    cobalt_vector_impl_t *impl = (cobalt_vector_impl_t *)vec;
+    cobalt_vector_t *impl = (cobalt_vector_t *)vec;
     if (impl->capacity <= impl->size) {
         return 0;
     }
