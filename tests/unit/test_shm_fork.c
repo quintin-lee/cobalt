@@ -31,6 +31,9 @@
 #include <windows.h>
 #endif
 
+/* Shared helpers below are only used by the POSIX fork tests; the Windows
+ * CreateProcess test carries its own copies in test_shm_win.c. */
+#ifndef _WIN32
 static uint32_t g_crc32_table[256];
 static bool     g_crc32_table_init = false;
 
@@ -115,6 +118,7 @@ static void on_ev_safety_timer(uint64_t timer_id, void *user_data)
     cobalt_eventloop_t *loop = (cobalt_eventloop_t *)user_data;
     cobalt_eventloop_stop(loop);
 }
+#endif /* !_WIN32 helpers */
 
 #ifndef _WIN32
 static void cleanup_shm_and_notif(const char *name)

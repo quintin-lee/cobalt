@@ -31,12 +31,16 @@
 #include <windows.h>
 #endif
 
+/* Only the POSIX event-loop integration tests use this timer; the Windows
+ * CreateProcess test lives in test_shm_win.c with its own copy. */
+#ifndef _WIN32
 static void on_ev_safety_timer(uint64_t timer_id, void *user_data)
 {
     (void)timer_id;
     cobalt_eventloop_t *loop = (cobalt_eventloop_t *)user_data;
     cobalt_eventloop_stop(loop);
 }
+#endif
 
 void test_channel_spsc_lifecycle_and_send_recv(void)
 {
