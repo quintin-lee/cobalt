@@ -53,6 +53,66 @@ static void drain_post_queue(cobalt_eventloop_t *loop)
     }
 }
 
+/**
+ * @brief Look up a registered descriptor entry by descriptor number.
+ */
+static fd_entry_t *find_fd_entry(cobalt_eventloop_t *loop, int fd)
+{
+    for (fd_entry_t *entry = loop->fd_head; entry; entry = entry->next) {
+        if (entry->fd == fd) {
+            return entry;
+        }
+    }
+    return NULL;
+}
+
+/**
+ * @brief Tear down partially initialized event loop resources after create failure.
+ */
+static void eventloop_cleanup_partial(cobalt_eventloop_t *loop)
+{
+    cobalt_allocator_t *alloc = loop->alloc;
+
+    if (loop->post_queue) {
+        cobalt_lfqueue_destroy(loop->post_queue);
+        loop->post_queue = NULL;
+    }
+#ifndef _WIN32
+    if (loop->wakeup_fd >= 0) {
+        close(loop->wakeup_fd);
+        loop->wakeup_fd = -1;
+    }
+#if !defined(__linux__)
+    if (loop->wakeup_write_fd >= 0) {
+        close(loop->wakeup_write_fd);
+        loop->wakeup_write_fd = -1;
+    }
+#endif
+#endif
+#if defined(__linux__)
+    if (loop->epoll_fd >= 0) {
+        close(loop->epoll_fd);
+        loop->epoll_fd = -1;
+    }
+    if (loop->epoll_events) {
+        alloc->free(alloc, loop->epoll_events);
+    }
+#elif defined(__APPLE__)
+    if (loop->kq >= 0) {
+        close(loop->kq);
+        loop->kq = -1;
+    }
+    if (loop->kqueue_events) {
+        alloc->free(alloc, loop->kqueue_events);
+    }
+#elif !defined(_WIN32)
+    if (loop->pollfds) {
+        alloc->free(alloc, loop->pollfds);
+    }
+#endif
+    alloc->free(alloc, loop);
+}
+
 #ifndef _WIN32
 /**
  * @brief Wakeup handler invoked when wakeup_fd becomes readable.
@@ -106,26 +166,43 @@ static cobalt_eventloop_t *cobalt_eventloop_create_with_alloc(cobalt_allocator_t
         return NULL;
     }
     memset(loop, 0, sizeof(cobalt_eventloop_t));
-    loop->alloc = alloc;
+    loop->alloc     = alloc;
+    loop->wakeup_fd = -1;
+#ifndef __linux__
+    loop->wakeup_write_fd = -1;
+#endif
+#if defined(__linux__)
+    loop->epoll_fd = -1;
+#elif defined(__APPLE__)
+    loop->kq = -1;
+#endif
 
-#ifdef __linux__
+#if defined(__linux__)
     loop->epoll_fd = epoll_create1(0);
     if (loop->epoll_fd < 0) {
-        loop->alloc->free(loop->alloc, loop);
+        alloc->free(alloc, loop);
         return NULL;
     }
     loop->epoll_capacity = COBALT_EVENTLOOP_DEFAULT_CAPACITY;
     loop->epoll_events   = (struct epoll_event *)alloc->alloc(
-        alloc, sizeof(struct epoll_event) * loop->epoll_capacity);
+        alloc, sizeof(struct epoll_event) * (size_t)loop->epoll_capacity);
     if (!loop->epoll_events) {
         close(loop->epoll_fd);
-        loop->alloc->free(loop->alloc, loop);
+        alloc->free(alloc, loop);
         return NULL;
     }
-#elif __APPLE__
+#elif defined(__APPLE__)
     loop->kq = kqueue();
     if (loop->kq < 0) {
-        loop->alloc->free(loop->alloc, loop);
+        alloc->free(alloc, loop);
+        return NULL;
+    }
+    loop->kqueue_capacity = COBALT_EVENTLOOP_DEFAULT_CAPACITY;
+    loop->kqueue_events =
+        (struct kevent *)alloc->alloc(alloc, sizeof(struct kevent) * (size_t)loop->kqueue_capacity);
+    if (!loop->kqueue_events) {
+        close(loop->kq);
+        alloc->free(alloc, loop);
         return NULL;
     }
 #endif
@@ -140,51 +217,59 @@ static cobalt_eventloop_t *cobalt_eventloop_create_with_alloc(cobalt_allocator_t
     memset(&loop->timer_table, 0, sizeof(loop->timer_table));
     loop->timer_count = 0;
 
-    /* Initialize post queue and wakeup descriptor */
     loop->post_queue =
         cobalt_lfqueue_create_with_allocator(COBALT_EVENTLOOP_DEFAULT_POST_CAPACITY, alloc);
+    if (!loop->post_queue) {
+        eventloop_cleanup_partial(loop);
+        return NULL;
+    }
     atomic_init(&loop->is_sleeping, false);
-    loop->wakeup_fd = -1;
-#ifndef __linux__
-    loop->wakeup_write_fd = -1;
-#endif
+
+    loop->wakeup_entry.fd        = -1;
+    loop->wakeup_entry.events    = POLLIN;
+    loop->wakeup_entry.callback  = on_wakeup_event;
+    loop->wakeup_entry.user_data = loop;
 
 #if defined(__linux__)
     loop->wakeup_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-    if (loop->wakeup_fd >= 0) {
-        loop->wakeup_entry.fd        = loop->wakeup_fd;
-        loop->wakeup_entry.events    = POLLIN;
-        loop->wakeup_entry.callback  = on_wakeup_event;
-        loop->wakeup_entry.user_data = loop;
-
-        struct epoll_event ev = {0};
-        ev.events             = EPOLLIN;
-        ev.data.ptr           = &loop->wakeup_entry;
-        epoll_ctl(loop->epoll_fd, EPOLL_CTL_ADD, loop->wakeup_fd, &ev);
+    if (loop->wakeup_fd < 0) {
+        eventloop_cleanup_partial(loop);
+        return NULL;
+    }
+    loop->wakeup_entry.fd = loop->wakeup_fd;
+    if (cobalt_eventloop_platform_add_fd(loop, loop->wakeup_fd, POLLIN) != 0) {
+        eventloop_cleanup_partial(loop);
+        return NULL;
     }
 #elif !defined(_WIN32)
     int pfd[2];
-    if (pipe(pfd) == 0) {
-        int flags0 = fcntl(pfd[0], F_GETFL, 0);
-        fcntl(pfd[0], F_SETFL, (flags0 >= 0 ? flags0 : 0) | O_NONBLOCK);
-        int flags1 = fcntl(pfd[1], F_GETFL, 0);
-        fcntl(pfd[1], F_SETFL, (flags1 >= 0 ? flags1 : 0) | O_NONBLOCK);
-        loop->wakeup_fd       = pfd[0];
-        loop->wakeup_write_fd = pfd[1];
-
-        loop->wakeup_entry.fd        = loop->wakeup_fd;
-        loop->wakeup_entry.events    = POLLIN;
-        loop->wakeup_entry.callback  = on_wakeup_event;
-        loop->wakeup_entry.user_data = loop;
-
-#if defined(__APPLE__)
-        struct kevent kev;
-        EV_SET(&kev, loop->wakeup_fd, EVFILT_READ, EV_ADD, 0, 0, &loop->wakeup_entry);
-        kevent(loop->kq, &kev, 1, NULL, 0, NULL);
-#else
-        cobalt_eventloop_platform_add_fd(loop, loop->wakeup_fd, POLLIN);
-#endif
+    if (pipe(pfd) != 0) {
+        eventloop_cleanup_partial(loop);
+        return NULL;
     }
+    int flags0 = fcntl(pfd[0], F_GETFL, 0);
+    if (flags0 < 0 || fcntl(pfd[0], F_SETFL, flags0 | O_NONBLOCK) < 0) {
+        close(pfd[0]);
+        close(pfd[1]);
+        eventloop_cleanup_partial(loop);
+        return NULL;
+    }
+    int flags1 = fcntl(pfd[1], F_GETFL, 0);
+    if (flags1 < 0 || fcntl(pfd[1], F_SETFL, flags1 | O_NONBLOCK) < 0) {
+        close(pfd[0]);
+        close(pfd[1]);
+        eventloop_cleanup_partial(loop);
+        return NULL;
+    }
+    loop->wakeup_fd       = pfd[0];
+    loop->wakeup_write_fd = pfd[1];
+    loop->wakeup_entry.fd = loop->wakeup_fd;
+    if (cobalt_eventloop_platform_add_fd(loop, loop->wakeup_fd, POLLIN) != 0) {
+        eventloop_cleanup_partial(loop);
+        return NULL;
+    }
+#else
+    /* Windows has no fd backend; post() latency is bounded by the wait timeout. */
 #endif
 
     return loop;
@@ -227,31 +312,7 @@ void cobalt_eventloop_destroy(cobalt_eventloop_t *loop)
         return;
     }
 
-#ifdef __linux__
-    if (loop->epoll_fd >= 0) {
-        close(loop->epoll_fd);
-    }
-    loop->alloc->free(loop->alloc, loop->epoll_events);
-#elif __APPLE__
-    if (loop->kq >= 0) {
-        close(loop->kq);
-    }
-#elif defined(_WIN32)
-    /* Nothing to free for unsupported Windows port */
-#else
-    loop->alloc->free(loop->alloc, loop->pollfds);
-#endif
-
-    fd_entry_t *fd = loop->fd_head;
-    while (fd) {
-        fd_entry_t *next = fd->next;
-        loop->alloc->free(loop->alloc, fd);
-        fd = next;
-    }
-
-    cobalt_eventloop_timers_destroy(loop);
-
-    /* Drain and free remaining posted tasks and destroy post queue */
+    /* Drain and free remaining posted tasks before releasing the queue */
     if (loop->post_queue) {
         void *item = NULL;
         while (cobalt_lfqueue_dequeue(loop->post_queue, &item) == 0 && item != NULL) {
@@ -261,16 +322,16 @@ void cobalt_eventloop_destroy(cobalt_eventloop_t *loop)
         loop->post_queue = NULL;
     }
 
-    /* Close wakeup descriptors */
+    /* Remove and close wakeup descriptors while the backend is still live */
 #if defined(__linux__)
     if (loop->wakeup_fd >= 0) {
-        epoll_ctl(loop->epoll_fd, EPOLL_CTL_DEL, loop->wakeup_fd, NULL);
+        (void)cobalt_eventloop_platform_del_fd(loop, loop->wakeup_fd);
         close(loop->wakeup_fd);
         loop->wakeup_fd = -1;
     }
 #elif !defined(_WIN32)
     if (loop->wakeup_fd >= 0) {
-        cobalt_eventloop_platform_del_fd(loop, loop->wakeup_fd);
+        (void)cobalt_eventloop_platform_del_fd(loop, loop->wakeup_fd);
         close(loop->wakeup_fd);
         loop->wakeup_fd = -1;
     }
@@ -280,7 +341,46 @@ void cobalt_eventloop_destroy(cobalt_eventloop_t *loop)
     }
 #endif
 
-    /* Invoke close callback */
+    /* Remove registered descriptors before tearing down the backend */
+    for (fd_entry_t *fd = loop->fd_head; fd; fd = fd->next) {
+        (void)cobalt_eventloop_platform_del_fd(loop, fd->fd);
+    }
+    fd_entry_t *fd = loop->fd_head;
+    while (fd) {
+        fd_entry_t *next = fd->next;
+        loop->alloc->free(loop->alloc, fd);
+        fd = next;
+    }
+    loop->fd_head = NULL;
+    loop->fd_tail = NULL;
+
+    cobalt_eventloop_timers_destroy(loop);
+
+#if defined(__linux__)
+    if (loop->epoll_fd >= 0) {
+        close(loop->epoll_fd);
+        loop->epoll_fd = -1;
+    }
+    if (loop->epoll_events) {
+        loop->alloc->free(loop->alloc, loop->epoll_events);
+        loop->epoll_events = NULL;
+    }
+#elif defined(__APPLE__)
+    if (loop->kq >= 0) {
+        close(loop->kq);
+        loop->kq = -1;
+    }
+    if (loop->kqueue_events) {
+        loop->alloc->free(loop->alloc, loop->kqueue_events);
+        loop->kqueue_events = NULL;
+    }
+#elif !defined(_WIN32)
+    if (loop->pollfds) {
+        loop->alloc->free(loop->alloc, loop->pollfds);
+        loop->pollfds = NULL;
+    }
+#endif
+
     if (loop->close_callback) {
         loop->close_callback(-1, 0, loop->close_user_data);
     }
@@ -327,16 +427,7 @@ int cobalt_eventloop_add_fd(cobalt_eventloop_t *loop,
     if (!loop || fd < 0 || !callback) {
         return -1;
     }
-    {
-        const fd_entry_t *entry = loop->fd_head;
-        while (entry) {
-            if (entry->fd == fd) {
-                return -1;
-            }
-            entry = entry->next;
-        }
-    }
-    if (cobalt_eventloop_platform_add_fd(loop, (int)fd, (short)events) < 0) {
+    if (find_fd_entry(loop, (int)fd)) {
         return -1;
     }
 
@@ -350,14 +441,10 @@ int cobalt_eventloop_add_fd(cobalt_eventloop_t *loop,
     entry->callback  = callback;
     entry->user_data = user_data;
 
-#ifdef __linux__
-    {
-        struct epoll_event ev = {0};
-        ev.events             = events;
-        ev.data.ptr           = entry;
-        epoll_ctl(loop->epoll_fd, EPOLL_CTL_MOD, (int)fd, &ev);
+    if (cobalt_eventloop_platform_add_fd(loop, (int)fd, (short)events) < 0) {
+        loop->alloc->free(loop->alloc, entry);
+        return -1;
     }
-#endif
 
     if (!loop->fd_head) {
         loop->fd_head = loop->fd_tail = entry;
@@ -384,11 +471,20 @@ int cobalt_eventloop_mod_fd(cobalt_eventloop_t *loop,
                             fd_handler_t        callback,
                             void               *user_data)
 {
-    if (!loop || fd < 0) {
+    if (!loop || fd < 0 || !callback) {
         return -1;
     }
-    cobalt_eventloop_del_fd(loop, fd);
-    return cobalt_eventloop_add_fd(loop, fd, events, callback, user_data);
+    fd_entry_t *entry = find_fd_entry(loop, (int)fd);
+    if (!entry) {
+        return cobalt_eventloop_add_fd(loop, fd, events, callback, user_data);
+    }
+    if (cobalt_eventloop_platform_mod_fd(loop, (int)fd, entry->events, (short)events) != 0) {
+        return -1;
+    }
+    entry->events    = (short)events;
+    entry->callback  = callback;
+    entry->user_data = user_data;
+    return 0;
 }
 
 /**
@@ -403,13 +499,15 @@ int cobalt_eventloop_del_fd(cobalt_eventloop_t *loop, cobalt_fd_t fd)
     if (!loop || fd < 0) {
         return -1;
     }
-    cobalt_eventloop_platform_del_fd(loop, (int)fd);
 
     fd_entry_t **prev = &loop->fd_head;
     fd_entry_t  *curr = *prev;
     fd_entry_t  *last = NULL;
     while (curr) {
         if (curr->fd == (int)fd) {
+            if (cobalt_eventloop_platform_del_fd(loop, (int)fd) != 0) {
+                return -1;
+            }
             *prev = curr->next;
             if (loop->fd_tail == curr) {
                 loop->fd_tail = last;
@@ -493,52 +591,64 @@ int cobalt_eventloop_iteration(cobalt_eventloop_t *loop)
     atomic_store_explicit(&loop->is_sleeping, false, memory_order_relaxed);
 
 #ifdef __linux__
+    struct epoll_event *ev_events = (struct epoll_event *)entries;
     for (int i = 0; i < event_count; i++) {
-        struct epoll_event *ev    = (struct epoll_event *)entries;
-        fd_entry_t         *entry = (fd_entry_t *)ev[i].data.ptr;
+        int fd = ev_events[i].data.fd;
+        if (fd == loop->wakeup_fd) {
+            on_wakeup_event(fd, 0, loop);
+            continue;
+        }
+        fd_entry_t *entry = find_fd_entry(loop, fd);
         if (entry && entry->callback) {
-            entry->callback(entry->fd, (short)ev[i].events, entry->user_data);
+            entry->callback(entry->fd, (cobalt_events_t)ev_events[i].events, entry->user_data);
         }
     }
 #elif __APPLE__
-    struct kevent *events = (struct kevent *)entries;
+    struct kevent *kqueue_entries = (struct kevent *)entries;
     for (int i = 0; i < event_count; i++) {
-        int fd = (int)events[i].ident;
+        int fd = (int)kqueue_entries[i].ident;
         if (fd == loop->wakeup_fd) {
             on_wakeup_event(fd, 0, loop);
             continue;
         }
-        fd_entry_t *entry = loop->fd_head;
-        while (entry && entry->fd != fd) {
-            entry = entry->next;
+        short revents = 0;
+        if (kqueue_entries[i].filter == EVFILT_READ) {
+            revents |= POLLIN;
+        } else if (kqueue_entries[i].filter == EVFILT_WRITE) {
+            revents |= POLLOUT;
         }
+        if (kqueue_entries[i].flags & EV_ERROR) {
+            revents |= POLLERR;
+        }
+        if ((kqueue_entries[i].flags & EV_EOF) && (revents & POLLOUT)) {
+            revents |= POLLERR;
+        }
+        fd_entry_t *entry = find_fd_entry(loop, fd);
         if (entry && entry->callback) {
-            short ev = (events[i].filter == EVFILT_READ) ? EVFILT_READ : EVFILT_WRITE;
-            entry->callback(fd, ev, entry->user_data);
+            entry->callback(entry->fd, revents, entry->user_data);
         }
     }
 #elif defined(_WIN32)
-    (void)loop;
     (void)event_count;
     (void)entries;
 #else
-    struct pollfd *pfds = (struct pollfd *)entries;
-    for (int i = 0; i < event_count; i++) {
-        if (pfds[i].revents == 0) {
-            continue;
-        }
-        int fd = pfds[i].fd;
-        if (fd == loop->wakeup_fd) {
-            on_wakeup_event(fd, 0, loop);
-            continue;
-        }
-        fd_entry_t *entry = loop->fd_head;
-        while (entry && entry->fd != fd) {
-            entry = entry->next;
-        }
-        if (entry && entry->callback) {
-            short revents = (short)pfds[i].revents;
-            entry->callback(fd, revents, entry->user_data);
+    if (entries && event_count > 0) {
+        struct pollfd *pfds = (struct pollfd *)entries;
+        for (int i = 0; i < loop->pollfds_capacity; i++) {
+            if (pfds[i].fd < 0 || pfds[i].revents == 0) {
+                continue;
+            }
+            int   fd        = pfds[i].fd;
+            short revents   = pfds[i].revents;
+            pfds[i].revents = 0;
+            if (fd == loop->wakeup_fd) {
+                on_wakeup_event(fd, 0, loop);
+                continue;
+            }
+            fd_entry_t *entry = find_fd_entry(loop, fd);
+            if (entry && entry->callback) {
+                entry->callback(entry->fd, (cobalt_events_t)revents, entry->user_data);
+            }
         }
     }
 #endif

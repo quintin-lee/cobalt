@@ -68,6 +68,8 @@ void test_eventloop_timing_wheel_cascade(void);
 void test_eventloop_timing_wheel_repeating(void);
 void test_eventloop_cross_thread_post(void);
 void test_eventloop_stream_echo(void);
+void test_eventloop_oom_cleanup(void);
+void test_eventloop_fd_registration_edges(void);
 #ifndef _WIN32
 void test_eventloop_unix_socket(void);
 void test_eventloop_accept(void);
@@ -627,6 +629,8 @@ void test_eventloop(void)
     test_eventloop_cross_thread_post();
     test_eventloop_stream_echo();
     test_eventloop_with_allocator();
+    test_eventloop_oom_cleanup();
+    test_eventloop_fd_registration_edges();
     printf("  Eventloop tests completed\n");
 }
 
@@ -717,4 +721,3 @@ void test_eventloop_unix_socket(void)
     printf("  Skipping UNIX socket test on Windows (POSIX-only)\n");
 #endif
 }
-

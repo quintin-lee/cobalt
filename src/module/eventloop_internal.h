@@ -21,7 +21,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 #ifndef _WIN32
 #include <poll.h>
@@ -176,7 +178,9 @@ struct cobalt_eventloop {
     struct epoll_event *epoll_events;
     int                 epoll_capacity;
 #elif __APPLE__
-    int kq;
+    int            kq;
+    int            kqueue_capacity;
+    struct kevent *kqueue_events;
 #elif defined(_WIN32)
     /* No backend fields for unsupported Windows port */
 #else
@@ -218,6 +222,10 @@ int cobalt_eventloop_calculate_timeout_ms(const cobalt_eventloop_t *loop,
                                           const struct timespec    *now);
 #endif
 int  cobalt_eventloop_platform_add_fd(cobalt_eventloop_t *loop, int fd, short events);
+int  cobalt_eventloop_platform_mod_fd(cobalt_eventloop_t *loop,
+                                      int                 fd,
+                                      short               old_events,
+                                      short               new_events);
 int  cobalt_eventloop_platform_del_fd(cobalt_eventloop_t *loop, int fd);
 void cobalt_eventloop_platform_wait(cobalt_eventloop_t *loop,
                                     int                *event_count_out,

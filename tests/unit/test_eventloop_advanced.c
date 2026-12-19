@@ -415,3 +415,191 @@ void test_eventloop_stream_echo(void)
     printf("  Skipping stream echo test on Windows\n");
 #endif
 }
+
+/* -------------------------------------------------------------------------- */
+/* Event loop OOM cleanup and descriptor registration regressions            */
+/* -------------------------------------------------------------------------- */
+
+typedef struct {
+    cobalt_allocator_t base;
+    int                alloc_calls;
+    int                fail_at;
+    void              *live[512];
+    int                live_count;
+} ev_fail_alloc_t;
+
+static void ev_fail_track(ev_fail_alloc_t *ctx, void *ptr)
+{
+    if (ptr && ctx->live_count < 512) {
+        ctx->live[ctx->live_count++] = ptr;
+    }
+}
+
+static void ev_fail_untrack(ev_fail_alloc_t *ctx, void *ptr)
+{
+    for (int i = 0; i < ctx->live_count; i++) {
+        if (ctx->live[i] == ptr) {
+            ctx->live[i] = ctx->live[--ctx->live_count];
+            return;
+        }
+    }
+}
+
+static void *ev_fail_alloc(cobalt_allocator_t *self, size_t size)
+{
+    ev_fail_alloc_t *ctx = (ev_fail_alloc_t *)self;
+    ctx->alloc_calls++;
+    if (ctx->fail_at > 0 && ctx->alloc_calls >= ctx->fail_at) {
+        return NULL;
+    }
+    void *ptr = malloc(size);
+    ev_fail_track(ctx, ptr);
+    return ptr;
+}
+
+static void ev_fail_free(cobalt_allocator_t *self, void *ptr)
+{
+    ev_fail_alloc_t *ctx = (ev_fail_alloc_t *)self;
+    ev_fail_untrack(ctx, ptr);
+    free(ptr);
+}
+
+static void *ev_fail_realloc(cobalt_allocator_t *self, void *ptr, size_t size)
+{
+    ev_fail_alloc_t *ctx = (ev_fail_alloc_t *)self;
+    ctx->alloc_calls++;
+    if (ctx->fail_at > 0 && ctx->alloc_calls >= ctx->fail_at) {
+        return NULL;
+    }
+    ev_fail_untrack(ctx, ptr);
+    void *out = realloc(ptr, size);
+    if (out) {
+        ev_fail_track(ctx, out);
+    } else if (ptr) {
+        ev_fail_track(ctx, ptr);
+    }
+    return out;
+}
+
+static void ev_fail_init(ev_fail_alloc_t *ctx)
+{
+    memset(ctx, 0, sizeof(*ctx));
+    ctx->base.alloc   = ev_fail_alloc;
+    ctx->base.free    = ev_fail_free;
+    ctx->base.realloc = ev_fail_realloc;
+}
+
+void test_eventloop_oom_cleanup(void)
+{
+    printf("Testing eventloop partial-construction OOM cleanup...\n");
+
+    int failures  = 0;
+    int successes = 0;
+    for (int fail_at = 1; fail_at <= 8; fail_at++) {
+        ev_fail_alloc_t ctx;
+        ev_fail_init(&ctx);
+        ctx.fail_at = fail_at;
+
+        cobalt_eventloop_t *loop = cobalt_eventloop_create_with_allocator(&ctx.base);
+        if (loop) {
+            successes++;
+            cobalt_eventloop_destroy(loop);
+        } else {
+            failures++;
+        }
+        TEST_ASSERT(ctx.live_count == 0);
+    }
+    TEST_ASSERT(failures >= 3);
+    TEST_ASSERT(successes >= 1);
+
+    printf("  Eventloop OOM cleanup: OK\n");
+}
+
+#ifndef _WIN32
+static int g_mod_original_hits    = 0;
+static int g_mod_replacement_hits = 0;
+static int g_destroy_fd_hits      = 0;
+
+static void ev_mod_original_cb(cobalt_fd_t fd, cobalt_events_t events, void *user_data)
+{
+    (void)events;
+    (void)user_data;
+    char ch;
+    (void)read(fd, &ch, 1);
+    g_mod_original_hits++;
+}
+
+static void ev_mod_replacement_cb(cobalt_fd_t fd, cobalt_events_t events, void *user_data)
+{
+    (void)events;
+    (void)user_data;
+    char ch;
+    (void)read(fd, &ch, 1);
+    g_mod_replacement_hits++;
+}
+
+static void ev_destroy_fd_cb(cobalt_fd_t fd, cobalt_events_t events, void *user_data)
+{
+    (void)fd;
+    (void)events;
+    (void)user_data;
+    g_destroy_fd_hits++;
+}
+#endif
+
+void test_eventloop_fd_registration_edges(void)
+{
+#ifndef _WIN32
+    printf("Testing eventloop FD rollback and watch preservation...\n");
+
+    ev_fail_alloc_t ctx;
+    ev_fail_init(&ctx);
+    cobalt_eventloop_t *loop = cobalt_eventloop_create_with_allocator(&ctx.base);
+    TEST_ASSERT(loop != NULL);
+
+    int pipefd[2];
+    TEST_ASSERT(pipe(pipefd) == 0);
+
+    /* Fail the per-entry allocation: add_fd must not leave a backend watch. */
+    ctx.fail_at = ctx.alloc_calls + 1;
+    TEST_ASSERT(cobalt_eventloop_add_fd(loop, pipefd[0], POLLIN, ev_mod_original_cb, NULL) == -1);
+    ctx.fail_at = 0;
+    TEST_ASSERT(cobalt_eventloop_add_fd(loop, pipefd[0], POLLIN, ev_mod_original_cb, NULL) == 0);
+
+    /* Invalid mod_fd must retain the original watch and callback. */
+    TEST_ASSERT(cobalt_eventloop_mod_fd(loop, pipefd[0], POLLOUT, NULL, NULL) == -1);
+    g_mod_original_hits = 0;
+    char byte           = 'a';
+    TEST_ASSERT(write(pipefd[1], &byte, 1) == 1);
+    TEST_ASSERT(cobalt_eventloop_iteration(loop) == 0);
+    TEST_ASSERT(g_mod_original_hits == 1);
+
+    /* Valid mod_fd updates the callback in place without losing the watch. */
+    g_mod_replacement_hits = 0;
+    TEST_ASSERT(cobalt_eventloop_mod_fd(loop, pipefd[0], POLLIN, ev_mod_replacement_cb, NULL) == 0);
+    TEST_ASSERT(write(pipefd[1], &byte, 1) == 1);
+    TEST_ASSERT(cobalt_eventloop_iteration(loop) == 0);
+    TEST_ASSERT(g_mod_original_hits == 1);
+    TEST_ASSERT(g_mod_replacement_hits == 1);
+
+    close(pipefd[0]);
+    close(pipefd[1]);
+    cobalt_eventloop_destroy(loop);
+    TEST_ASSERT(ctx.live_count == 0);
+
+    /* Destroying a loop with live registrations must not touch freed state. */
+    loop = cobalt_eventloop_create();
+    TEST_ASSERT(loop != NULL);
+    TEST_ASSERT(pipe(pipefd) == 0);
+    TEST_ASSERT(cobalt_eventloop_add_fd(loop, pipefd[0], POLLIN, ev_destroy_fd_cb, NULL) == 0);
+    g_destroy_fd_hits = 0;
+    cobalt_eventloop_destroy(loop);
+    TEST_ASSERT(g_destroy_fd_hits == 0);
+    close(pipefd[0]);
+    close(pipefd[1]);
+
+    printf("  Eventloop FD registration edges: OK\n");
+#else
+    printf("  Skipping eventloop FD registration edges on Windows\n");
+#endif
+}
