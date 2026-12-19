@@ -202,7 +202,7 @@ if(COBALT_BUILD_RESEARCH)
         target_link_libraries(bench_shm_scaling pthread m)
     endif()
 
-    add_executable(reclaim_compare research/reclaim_compare.c)
+    add_executable(reclaim_compare research/reclaim_compare.c research/reclaim_compare_backends.c)
     target_link_libraries(reclaim_compare cobalt)
     if(UNIX)
         target_link_libraries(reclaim_compare pthread m)
