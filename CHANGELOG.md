@@ -13,8 +13,40 @@
   `cobalt_json_*` / `cobalt_predicate_*`; the old names were never recorded in the ABI snapshot, so
   the rename removes no snapshot symbol. Docs (`docs/API/*`, `docs/SPEC/*`) updated to match.
   File-static `json_*` helpers in `json_parse.c` are unchanged (linkage-internal).
+- **Debug assertions activated**: `COBALT_DEBUG` is now defined for Debug builds
+  (and propagated to tests/examples via a PUBLIC compile definition), so
+  `COBALT_ASSERT` is no longer a permanent no-op. User-visible bounds/argument
+  failures use the non-aborting `COBALT_CHECK`, preserving existing error-return
+  contracts (e.g. `cobalt_vector_get` on an out-of-range index still returns NULL).
+- **Container runtime checks**: added debug diagnostics to the entry points of
+  vector, list, hashmap, deque, buffer, set, treemap, lfqueue, lfskiplist, and
+  lfhashmap, including integer-overflow checks in vector/buffer growth paths.
+  Release builds carry no extra branches or allocations.
+- **Compile hardening**: `-fstack-protector-strong` and `-fno-strict-overflow`
+  are enabled for Debug builds only — kept out of optimised builds so the CI
+  benchmark regression gate stays meaningful. `scripts/verify.sh` gained
+  `asanubsan` and `fuzz` actions with strict ASan options.
 
 ### Added
+- **Hardened checking allocator (`cobalt/memory/checking_allocator.h`)**: a drop-in
+  `cobalt_allocator_t` that wraps the system allocator with front/back canaries,
+  a live-block registry (double-free and foreign-pointer detection), allocation-header
+  magic validation, poison-on-free, and leak reports at destroy. A violation handler
+  lets tests observe corruption without aborting; injected into a container it proves
+  every allocation is released through the same allocator.
+- **Runtime diagnostic API (`cobalt/platform/debug_assert.h`)**: added `COBALT_CHECK`
+  (bounds/argument diagnostics that never abort and compile away in Release), a
+  diagnostic event enum, and `cobalt_debug_set_handler()` so applications can route
+  checks into their own logger instead of stderr.
+- **Memory-safety CI gates**: new `asan-ubsan` job (ASan + UBSan with
+  `-fno-sanitize-recover=all` and strict `ASAN_OPTIONS`) and `fuzz` job (three
+  ASan+UBSan harnesses run against seed corpora plus 2000 deterministic chaos
+  mutations each). Added the `COBALT_ENABLE_UBSAN` CMake option and made fuzz
+  builds instrument the library itself, not just the harnesses.
+- **New unit suites**: `test_debug_assert` and `test_checking_allocator` cover the
+  diagnostic handler, canaries, double-free/foreign-pointer detection, leak
+  reporting, `realloc` fidelity, and allocator injection into a container. Total
+  CTest targets: 66 (48 unit suites + 18 benchmarks), up from 64.
 - **File line limit gate (`scripts/check_line_limits.sh`)**: every `.c`/`.h` under `src/`,
   `include/`, `tests/`, and `examples/` is limited to 800 lines (override with
   `COBALT_MAX_FILE_LINES`). Enforced by the `lines` action in `scripts/verify.sh`, the default
@@ -39,6 +71,14 @@
   private headers with no public API or ABI change.
 - **Docs**: documented the container ownership model and the void-returning interface error
   contract in `docs/API_STABILITY.md`.
+
+### Fixed
+- **Windows CI**: the MinGW jobs no longer fail in the POST_BUILD clang-tidy step, whose
+  default Windows target does not know POSIX types (`ssize_t`) or calls (`clock_gettime`,
+  `write`) that MinGW compiles fine. Static analysis remains enforced by the Linux jobs.
+- **Windows test helpers**: guarded POSIX-only helpers in `test_shm_channel.c` and
+  `test_shm_fork.c` with `#ifndef _WIN32` so `-Werror=unused-function` passes once
+  clang-tidy is disabled (Windows keeps its own copies in `test_shm_win.c`).
 
 ## v2.8.0 (2026-12-12) — Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & Concurrency Hardening
 
