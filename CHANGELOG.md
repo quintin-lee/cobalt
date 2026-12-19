@@ -26,6 +26,11 @@
   are enabled for Debug builds only — kept out of optimised builds so the CI
   benchmark regression gate stays meaningful. `scripts/verify.sh` gained
   `asanubsan` and `fuzz` actions with strict ASan options.
+- **Benchmark baseline refreshed**: replaced the committed `tests/benchmark/baseline.json`
+  (50–87% slower than current CI measurements) with values captured from the
+  CI runner. To absorb runner variance, each benchmark uses the upper envelope
+  across three CI runs, so the 3% regression gate stays stable instead of
+  flapping on noise.
 
 ### Added
 - **Hardened checking allocator (`cobalt/memory/checking_allocator.h`)**: a drop-in
