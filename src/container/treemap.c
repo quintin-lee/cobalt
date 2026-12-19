@@ -3,56 +3,10 @@
  * @brief Red-Black Tree implementation for TreeMap container
  */
 
-#include "cobalt/container/treemap.h"
-#include "cobalt/interface/map.h"
-#include "cobalt/memory/allocator.h"
 #include "cobalt/platform/debug_assert.h"
-#include "cobalt/runtime/error.h"
-#include "cobalt/utils/string.h"
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
+#include "treemap_internal.h"
 
-#define RB_RED 0
-#define RB_BLACK 1
-
-/**
- * @brief Red-black tree node holding one key-value entry
- */
-typedef struct treemap_node {
-    void                *key;       /**< Key pointer (owned copy when key_owned) */
-    void                *value;     /**< Value pointer stored */
-    struct treemap_node *left;      /**< Left child */
-    struct treemap_node *right;     /**< Right child */
-    struct treemap_node *parent;    /**< Parent node (NULL for root) */
-    int                  color;     /**< RB_RED or RB_BLACK */
-    int                  key_owned; /**< Non-zero when key memory is owned */
-} treemap_node_t;
-
-/**
- * @brief Internal treemap state shared by all operations
- */
-typedef struct {
-    treemap_node_t       *root; /**< Root of the red-black tree */
-    size_t                size; /**< Number of entries stored */
-    cobalt_allocator_t   *alloc;
-    cobalt_compare_func_t compare_func; /**< Key ordering function */
-} treemap_impl_t;
-
-/**
- * @brief Opaque treemap structure
- * @details Embeds cobalt_map_t as first member for map polymorphism.
- */
-struct cobalt_treemap {
-    cobalt_map_t   base; /**< Map interface (polymorphic base) */
-    treemap_impl_t impl;
-};
-
-/* ========================================================================= */
-/* Forward declarations                                                       */
-/* ========================================================================= */
-static int             rb_compare(const treemap_impl_t *impl, const void *a, const void *b);
-static treemap_node_t *rb_find(treemap_node_t *node, const void *key, const treemap_impl_t *impl);
+static int rb_compare(const treemap_impl_t *impl, const void *a, const void *b);
 static treemap_node_t *
 rb_node_create_ext(treemap_impl_t *impl, const void *key, void *value, int owned);
 
@@ -130,13 +84,13 @@ static void rb_node_free(treemap_impl_t *impl, treemap_node_t *node)
  * @param impl tree state holding allocator
  * @param node subtree root to destroy
  */
-static void rb_destroy_tree(treemap_impl_t *impl, treemap_node_t *node)
+void cobalt_treemap_rb_destroy_tree(treemap_impl_t *impl, treemap_node_t *node)
 {
     if (!node || !impl) {
         return;
     }
-    rb_destroy_tree(impl, node->left);
-    rb_destroy_tree(impl, node->right);
+    cobalt_treemap_rb_destroy_tree(impl, node->left);
+    cobalt_treemap_rb_destroy_tree(impl, node->right);
     rb_node_free(impl, node);
 }
 
@@ -452,7 +406,8 @@ static int rb_compare(const treemap_impl_t *impl, const void *a, const void *b)
  * @param impl tree state holding comparator
  * @return matching node, or NULL when absent
  */
-static treemap_node_t *rb_find(treemap_node_t *node, const void *key, const treemap_impl_t *impl)
+treemap_node_t *
+cobalt_treemap_rb_find(treemap_node_t *node, const void *key, const treemap_impl_t *impl)
 {
     while (node) {
         int cmp = rb_compare(impl, key, node->key);
@@ -491,297 +446,6 @@ static treemap_node_t *rb_find_max(treemap_node_t *node)
         node = node->right;
     }
     return node;
-}
-
-/* ========================================================================= */
-/* In-order iterator (sorted by key)                                         */
-/* ========================================================================= */
-
-/**
- * @brief Iterator state for in-order key-sorted traversal
- */
-typedef struct {
-    treemap_impl_t     *impl;      /**< Backing tree state */
-    treemap_node_t    **stack;     /**< Ancestor stack for traversal */
-    size_t              stack_top; /**< Depth of the traversal stack */
-    size_t              stack_cap; /**< Allocated stack capacity */
-    int                 finished;  /**< Non-zero once traversal is exhausted */
-    cobalt_allocator_t *alloc;
-} treemap_map_iter_t;
-
-/**
- * @brief push node onto iterator traversal stack growing it as needed
- * @param iter iterator holding stack
- * @param node node to push
- * @note marks iterator finished when stack growth fails
- */
-static void stack_push(treemap_map_iter_t *iter, treemap_node_t *node)
-{
-    if (iter->stack_top == iter->stack_cap) {
-        size_t max_cap = SIZE_MAX / sizeof(treemap_node_t *);
-        size_t new_cap;
-        if (iter->stack_cap == 0) {
-            new_cap = 16;
-        } else if (iter->stack_cap > max_cap / 2) {
-            new_cap = max_cap; /* capped: retry same size; OOM -> finished */
-        } else {
-            new_cap = iter->stack_cap * 2;
-        }
-        treemap_node_t **ns = (treemap_node_t **)iter->alloc->realloc(
-            iter->alloc, iter->stack, new_cap * sizeof(treemap_node_t *));
-        if (!ns) {
-            iter->finished = 1;
-            return;
-        }
-        iter->stack     = ns;
-        iter->stack_cap = new_cap;
-    }
-    iter->stack[iter->stack_top++] = node;
-}
-
-/**
- * @brief report whether iterator has remaining pairs
- * @param ctx iterator state
- * @return nonzero while pairs remain
- */
-static int treemap_map_iter_has_next(void *ctx)
-{
-    treemap_map_iter_t *iter = (treemap_map_iter_t *)ctx;
-    return !iter->finished;
-}
-
-/**
- * @brief yield next key-value pair in sorted key order
- * @param ctx iterator state
- * @return next pair, or empty pair when exhausted
- */
-static cobalt_map_pair_t treemap_map_iter_next(void *ctx)
-{
-    treemap_map_iter_t *iter = (treemap_map_iter_t *)ctx;
-    cobalt_map_pair_t   pair = {NULL, NULL};
-
-    if (iter->finished) {
-        return pair;
-    }
-
-    if (iter->stack_top == 0) {
-        treemap_node_t *cur = iter->impl->root;
-        while (cur) {
-            stack_push(iter, cur);
-            cur = cur->left;
-        }
-    }
-
-    if (iter->stack_top == 0) {
-        iter->finished = 1;
-        return pair;
-    }
-
-    treemap_node_t *node = iter->stack[--iter->stack_top];
-    pair.key             = node->key;
-    pair.value           = node->value;
-
-    if (node->right) {
-        treemap_node_t *cur = node->right;
-        while (cur) {
-            stack_push(iter, cur);
-            cur = cur->left;
-        }
-    } else if (iter->stack_top == 0) {
-        iter->finished = 1;
-    }
-
-    return pair;
-}
-
-/**
- * @brief release iterator stack and state
- * @param ctx iterator state to destroy
- */
-static void treemap_map_iter_destroy(void *ctx)
-{
-    if (ctx) {
-        treemap_map_iter_t *iter = (treemap_map_iter_t *)ctx;
-        iter->alloc->free(iter->alloc, iter->stack);
-        iter->alloc->free(iter->alloc, iter);
-    }
-}
-
-static const cobalt_map_iterator_vtable_t treemap_map_iter_vtable = {
-    .has_next = treemap_map_iter_has_next,
-    .next     = treemap_map_iter_next,
-    .destroy  = treemap_map_iter_destroy,
-};
-
-/**
- * @brief create in-order iterator over map entries
- * @param self map interface pointer
- * @return new iterator, or NULL on allocation failure
- */
-static cobalt_map_iterator_t *treemap_map_iterator(cobalt_map_t *self)
-{
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-
-    treemap_map_iter_t *iter_state =
-        (treemap_map_iter_t *)map->impl.alloc->alloc(map->impl.alloc, sizeof(treemap_map_iter_t));
-    if (iter_state) {
-        memset(iter_state, 0, sizeof(treemap_map_iter_t));
-        iter_state->impl      = &map->impl;
-        iter_state->stack     = NULL;
-        iter_state->stack_top = 0;
-        iter_state->stack_cap = 0;
-        iter_state->finished  = 0;
-        iter_state->alloc     = map->impl.alloc;
-    }
-    if (!iter_state) {
-        return NULL;
-    }
-    cobalt_map_iterator_t *iter = (cobalt_map_iterator_t *)map->impl.alloc->alloc(
-        map->impl.alloc, sizeof(cobalt_map_iterator_t));
-    if (!iter) {
-        map->impl.alloc->free(map->impl.alloc, iter_state);
-        return NULL;
-    }
-    iter->vtable = &treemap_map_iter_vtable;
-    iter->data   = iter_state;
-    iter->alloc  = map->impl.alloc;
-    return iter;
-}
-
-/* ========================================================================= */
-/* Map interface functions                                                  */
-/* ========================================================================= */
-
-/**
- * @brief look up value through map interface slot
- * @param self map interface pointer
- * @param key key pointer
- * @param key_len unused key length
- * @return value pointer, or NULL when absent
- */
-static void *treemap_map_get(cobalt_map_t *self, const void *key, size_t key_len)
-{
-    (void)key_len;
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    return cobalt_treemap_get(map, (const char *)key);
-}
-
-/**
- * @brief insert value through map interface slot
- * @param self map interface pointer
- * @param key key pointer
- * @param key_len unused key length
- * @param value value pointer to store
- * @return 0 on success, -1 on failure
- */
-static int treemap_map_put(cobalt_map_t *self, const void *key, size_t key_len, void *value)
-{
-    (void)key_len;
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    return cobalt_treemap_put(map, (const char *)key, value);
-}
-
-/**
- * @brief remove entry through map interface slot
- * @param self map interface pointer
- * @param key key pointer
- * @param key_len unused key length
- * @return 0 on success, -1 when key absent
- */
-static int treemap_map_remove(cobalt_map_t *self, const void *key, size_t key_len)
-{
-    (void)key_len;
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    return cobalt_treemap_remove(map, (const char *)key);
-}
-
-/**
- * @brief report entry count through map interface slot
- * @param self map interface pointer
- * @return number of entries
- */
-static size_t treemap_map_size(cobalt_map_t *self)
-{
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    return cobalt_treemap_size(map);
-}
-
-/**
- * @brief report emptiness through map interface slot
- * @param self map interface pointer
- * @return nonzero when map holds no entries
- */
-static int treemap_map_is_empty(cobalt_map_t *self)
-{
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    return cobalt_treemap_size(map) == 0;
-}
-
-/**
- * @brief destroy map through map interface slot
- * @param self map interface pointer
- */
-static void treemap_map_destroy(cobalt_map_t *self)
-{
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    cobalt_treemap_destroy(map);
-}
-
-/**
- * @brief test key presence through map interface slot
- * @param self map interface pointer
- * @param key key pointer
- * @param key_len unused key length
- * @return nonzero when key exists
- */
-static int treemap_map_contains(cobalt_map_t *self, const void *key, size_t key_len)
-{
-    (void)key_len;
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    return rb_find(map->impl.root, key, &map->impl) != NULL;
-}
-
-/**
- * @brief remove all entries through map interface slot
- * @param self map interface pointer
- */
-static void treemap_map_clear(cobalt_map_t *self)
-{
-    cobalt_treemap_t *map = (cobalt_treemap_t *)self;
-    if (map->impl.root) {
-        rb_destroy_tree(&map->impl, map->impl.root);
-        map->impl.root = NULL;
-    }
-    map->impl.size = 0;
-}
-
-static const cobalt_map_t treemap_map_vtable = {
-    .get      = treemap_map_get,
-    .put      = treemap_map_put,
-    .remove   = treemap_map_remove,
-    .contains = treemap_map_contains,
-    .clear    = treemap_map_clear,
-    .size     = treemap_map_size,
-    .is_empty = treemap_map_is_empty,
-    .iterator = treemap_map_iterator,
-    .destroy  = treemap_map_destroy,
-};
-
-/* ========================================================================= */
-/* Public iterator factory                                                    */
-/* ========================================================================= */
-
-/// @brief Create a map iterator for this tree map
-/// @param map Tree map instance
-/// @return Iterator pointer, or NULL on failure
-/// @note Returns a cobalt_map_iterator_t compatible with the Map interface.
-///       Destroy with cobalt_map_iterator_destroy().
-cobalt_map_iterator_t *cobalt_treemap_iterator_create(cobalt_treemap_t *map)
-{
-    if (!map) {
-        return NULL;
-    }
-    return treemap_map_iterator((cobalt_map_t *)map);
 }
 
 /* ========================================================================= */
@@ -827,7 +491,7 @@ cobalt_treemap_t *cobalt_treemap_create_with_allocator(cobalt_allocator_t *alloc
         cobalt_error_set(NULL, COBALT_ERROR_OUT_OF_MEMORY);
         return NULL;
     }
-    map->base              = treemap_map_vtable;
+    map->base              = cobalt_treemap_map_vtable;
     map->impl.root         = NULL;
     map->impl.size         = 0;
     map->impl.alloc        = alloc;
@@ -845,7 +509,7 @@ void cobalt_treemap_destroy(cobalt_treemap_t *map)
         return;
     }
     if (map->impl.root) {
-        rb_destroy_tree(&map->impl, map->impl.root);
+        cobalt_treemap_rb_destroy_tree(&map->impl, map->impl.root);
     }
     map->impl.alloc->free(map->impl.alloc, map);
 }
@@ -862,7 +526,7 @@ int cobalt_treemap_put(cobalt_treemap_t *map, const char *key, void *value)
     if (!map || !key) {
         return -1;
     }
-    treemap_node_t *existing = rb_find(map->impl.root, key, &map->impl);
+    treemap_node_t *existing = cobalt_treemap_rb_find(map->impl.root, key, &map->impl);
     if (existing) {
         existing->value = value;
         return 0;
@@ -886,7 +550,7 @@ void *cobalt_treemap_get(const cobalt_treemap_t *map, const char *key)
     if (!map || !key) {
         return NULL;
     }
-    treemap_node_t *node = rb_find(map->impl.root, key, &map->impl);
+    treemap_node_t *node = cobalt_treemap_rb_find(map->impl.root, key, &map->impl);
     return node ? node->value : NULL;
 }
 
@@ -901,7 +565,7 @@ int cobalt_treemap_remove(cobalt_treemap_t *map, const char *key)
     if (!map || !key) {
         return -1;
     }
-    treemap_node_t *node = rb_find(map->impl.root, key, &map->impl);
+    treemap_node_t *node = cobalt_treemap_rb_find(map->impl.root, key, &map->impl);
     if (!node) {
         return -1;
     }

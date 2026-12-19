@@ -1,71 +1,9 @@
 /**
  * @file lfhashmap.c
  * @brief Lock-Free Concurrent Extensible Hashmap with Epoch-Based Reclamation
- *
- * @details Implements a 100% lock-free concurrent hashmap using the Split-Ordered
- *          List algorithm (Shalev & Shavit, 2006). Features wait-free point reads,
- *          zero-copy dynamic bucket expansion via a two-level segmented directory,
- *          Harris marked-pointer two-phase deletion, and integration with Layer 7
- *          cobalt_ebr_t for safe deferred memory reclamation.
  */
 
-#include "cobalt/container/lfhashmap.h"
-#include "cobalt/runtime/error.h"
-#include <stdalign.h>
-#include <stdatomic.h>
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
-
-#define COBALT_LFHASHMAP_MAX_SEGMENTS 32
-#define COBALT_LFHASHMAP_INIT_BUCKETS 4
-#define COBALT_LFHASHMAP_MAX_LOAD 0.75
-
-#define SO_REGULAR_BIT ((uint64_t)1 << 63)
-
-/**
- * @brief Internal node structure for the split-ordered list
- */
-typedef struct cobalt_lfhashmap_node {
-    uint64_t           so_key; /* Bit-reversed split-order key */
-    void              *key;    /* User key pointer (NULL for dummy nodes) */
-    _Atomic(void *)    value;  /* User value pointer (NULL for dummy nodes) */
-    _Atomic(uintptr_t) next;   /* Next node pointer tagged with bit-0 mark */
-} cobalt_lfhashmap_node_t;
-
-/**
- * @brief Main lock-free hashmap control structure
- */
-struct cobalt_lfhashmap {
-    /* Top-level directory of 32 segments */
-    _Atomic(cobalt_lfhashmap_node_t **) segments[COBALT_LFHASHMAP_MAX_SEGMENTS];
-
-    atomic_size_t count;        /* Number of active regular elements */
-    atomic_size_t bucket_count; /* Current logical bucket capacity (power of 2) */
-
-    cobalt_lfhash_func_t  hash_func;     /* Hash function callback */
-    cobalt_lfequal_func_t equal_func;    /* Equality comparison callback */
-    bool                  fast_ptr_mode; /* True for inline pointer/integer key mode */
-
-    cobalt_allocator_t *allocator; /* Injectable memory allocator */
-    cobalt_ebr_t       *ebr;       /* Epoch-Based Reclamation engine */
-    bool                owns_ebr;  /* True if EBR engine was created internally */
-};
-
-/**
- * @brief Concurrent safe iterator holding pinned EBR epoch
- */
-struct cobalt_lfhashmap_iter {
-    cobalt_lfhashmap_t      *map;
-    cobalt_ebr_handle_t     *handle;
-    cobalt_lfhashmap_node_t *curr;
-    bool                     finished;
-};
-
-typedef struct {
-    uint64_t             ebr_id;
-    cobalt_ebr_handle_t *handle;
-} tls_ebr_cache_t;
+#include "lfhashmap_internal.h"
 
 static _Thread_local tls_ebr_cache_t tl_ebr_cache = {0, NULL};
 
@@ -73,27 +11,7 @@ static _Thread_local tls_ebr_cache_t tl_ebr_cache = {0, NULL};
 /* Memory Allocator Wrappers                                                  */
 /* -------------------------------------------------------------------------- */
 
-static void *sl_alloc(cobalt_lfhashmap_t *map, size_t size)
-{
-    if (map && map->allocator && map->allocator->alloc) {
-        return map->allocator->alloc(map->allocator, size);
-    }
-    return malloc(size);
-}
-
-static void sl_free(cobalt_lfhashmap_t *map, void *ptr)
-{
-    if (!ptr) {
-        return;
-    }
-    if (map && map->allocator && map->allocator->free) {
-        map->allocator->free(map->allocator, ptr);
-    } else {
-        free(ptr);
-    }
-}
-
-static cobalt_ebr_handle_t *get_tls_ebr_handle(cobalt_lfhashmap_t *map)
+cobalt_ebr_handle_t *cobalt_lfhashmap_internal_get_tls_ebr_handle(cobalt_lfhashmap_t *map)
 {
     uint64_t id = cobalt_ebr_get_id(map->ebr);
     if (tl_ebr_cache.ebr_id == id && tl_ebr_cache.handle != NULL) {
@@ -148,11 +66,6 @@ static inline uint64_t make_regular_so_key(uint64_t hash)
 static inline uint64_t make_dummy_so_key(size_t bucket_idx)
 {
     return reverse_bits64((uint64_t)bucket_idx);
-}
-
-static inline bool is_regular_node(uint64_t so_key)
-{
-    return (so_key & 1ULL) != 0;
 }
 
 static uint64_t default_str_hash(const void *key)
@@ -487,7 +400,7 @@ cobalt_lfhashmap_t *cobalt_lfhashmap_create_with_allocator(cobalt_lfhash_func_t 
     }
 
     /* Initialize root sentinel (bucket 0) */
-    cobalt_ebr_handle_t *h = get_tls_ebr_handle(map);
+    cobalt_ebr_handle_t *h = cobalt_lfhashmap_internal_get_tls_ebr_handle(map);
     cobalt_ebr_enter(h);
     if (!get_or_init_bucket(map, 0, h)) {
         cobalt_ebr_exit(h);
@@ -543,7 +456,7 @@ int cobalt_lfhashmap_insert(cobalt_lfhashmap_t *map, void *key, void *value)
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
 
-    cobalt_ebr_handle_t *h = get_tls_ebr_handle(map);
+    cobalt_ebr_handle_t *h = cobalt_lfhashmap_internal_get_tls_ebr_handle(map);
     cobalt_ebr_enter(h);
 
     uint64_t hash       = compute_hash(map, key);
@@ -608,7 +521,7 @@ int cobalt_lfhashmap_put(cobalt_lfhashmap_t *map, void *key, void *value, void *
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
 
-    cobalt_ebr_handle_t *h = get_tls_ebr_handle(map);
+    cobalt_ebr_handle_t *h = cobalt_lfhashmap_internal_get_tls_ebr_handle(map);
     cobalt_ebr_enter(h);
 
     uint64_t hash       = compute_hash(map, key);
@@ -693,7 +606,7 @@ int cobalt_lfhashmap_get(cobalt_lfhashmap_t *map, const void *key, void **out_va
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
 
-    cobalt_ebr_handle_t *h = get_tls_ebr_handle(map);
+    cobalt_ebr_handle_t *h = cobalt_lfhashmap_internal_get_tls_ebr_handle(map);
     cobalt_ebr_enter(h);
 
     uint64_t hash       = compute_hash(map, key);
@@ -743,7 +656,7 @@ int cobalt_lfhashmap_remove(cobalt_lfhashmap_t *map, const void *key, void **out
         return COBALT_ERROR_INVALID_ARGUMENT;
     }
 
-    cobalt_ebr_handle_t *h = get_tls_ebr_handle(map);
+    cobalt_ebr_handle_t *h = cobalt_lfhashmap_internal_get_tls_ebr_handle(map);
     cobalt_ebr_enter(h);
 
     uint64_t hash       = compute_hash(map, key);
@@ -825,7 +738,7 @@ cobalt_lfhashmap_guard_t cobalt_lfhashmap_pin(cobalt_lfhashmap_t *map)
 {
     cobalt_lfhashmap_guard_t g = {0};
     if (map) {
-        g.handle = get_tls_ebr_handle(map);
+        g.handle = cobalt_lfhashmap_internal_get_tls_ebr_handle(map);
         cobalt_ebr_enter(g.handle);
     }
     return g;
@@ -837,71 +750,4 @@ void cobalt_lfhashmap_unpin(cobalt_lfhashmap_guard_t *guard)
         cobalt_ebr_exit(guard->handle);
         guard->handle = NULL;
     }
-}
-
-cobalt_lfhashmap_iter_t *cobalt_lfhashmap_iter_create(cobalt_lfhashmap_t *map)
-{
-    if (!map) {
-        return NULL;
-    }
-
-    cobalt_lfhashmap_iter_t *iter =
-        (cobalt_lfhashmap_iter_t *)sl_alloc(map, sizeof(cobalt_lfhashmap_iter_t));
-    if (!iter) {
-        return NULL;
-    }
-
-    iter->map      = map;
-    iter->handle   = get_tls_ebr_handle(map);
-    iter->finished = false;
-
-    cobalt_ebr_enter(iter->handle);
-
-    cobalt_lfhashmap_node_t **seg0 = atomic_load_explicit(&map->segments[0], memory_order_acquire);
-    iter->curr                     = seg0 ? seg0[0] : NULL;
-
-    return iter;
-}
-
-bool cobalt_lfhashmap_iter_next(cobalt_lfhashmap_iter_t *iter, void **out_key, void **out_value)
-{
-    if (!iter || iter->finished) {
-        return false;
-    }
-
-    while (iter->curr != NULL) {
-        cobalt_lfhashmap_node_t *n           = iter->curr;
-        uintptr_t                next_tagged = atomic_load_explicit(&n->next, memory_order_acquire);
-        iter->curr = (cobalt_lfhashmap_node_t *)COBALT_GET_UNMARKED(next_tagged);
-
-        /* Skip marked (logically deleted) nodes */
-        if (COBALT_IS_MARKED(next_tagged)) {
-            continue;
-        }
-
-        /* Skip dummy sentinel nodes (LSB == 0) */
-        if (!is_regular_node(n->so_key)) {
-            continue;
-        }
-
-        if (out_key) {
-            *out_key = n->key;
-        }
-        if (out_value) {
-            *out_value = atomic_load_explicit(&n->value, memory_order_acquire);
-        }
-        return true;
-    }
-
-    iter->finished = true;
-    return false;
-}
-
-void cobalt_lfhashmap_iter_destroy(cobalt_lfhashmap_iter_t *iter)
-{
-    if (!iter) {
-        return;
-    }
-    cobalt_ebr_exit(iter->handle);
-    sl_free(iter->map, iter);
 }
