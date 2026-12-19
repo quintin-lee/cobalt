@@ -35,6 +35,11 @@ typedef void *cobalt_thread_t;
  */
 typedef void *(*cobalt_thread_fn_t)(void *arg);
 
+/** @brief Return value of cobalt_cond_timedwait() when the timeout expires */
+#define COBALT_COND_TIMEDOUT (-1)
+/** @brief Return value of cobalt_cond_timedwait() on an invalid argument or OS error */
+#define COBALT_COND_ERROR (-2)
+
 /* -------------------------------------------------------------------------- */
 /* Mutex                                                                        */
 /* -------------------------------------------------------------------------- */

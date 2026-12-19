@@ -153,7 +153,8 @@ static void ebr_reclaim_orphaned_slot(cobalt_ebr_t *ebr, size_t slot, uint64_t l
 
 #ifndef _WIN32
 static pthread_key_t  s_ebr_tls_key;
-static pthread_once_t s_ebr_key_once = PTHREAD_ONCE_INIT;
+static pthread_once_t s_ebr_key_once   = PTHREAD_ONCE_INIT;
+static int            s_ebr_tls_status = -1;
 
 static void ebr_tls_destructor(void *val)
 {
@@ -167,7 +168,68 @@ static void ebr_tls_destructor(void *val)
 
 static void ebr_init_tls_key(void)
 {
-    (void)pthread_key_create(&s_ebr_tls_key, ebr_tls_destructor);
+    s_ebr_tls_status = pthread_key_create(&s_ebr_tls_key, ebr_tls_destructor);
+}
+
+static int ebr_tls_init(void)
+{
+    (void)pthread_once(&s_ebr_key_once, ebr_init_tls_key);
+    return s_ebr_tls_status == 0 ? 0 : -1;
+}
+
+static void ebr_tls_set(cobalt_ebr_handle_t *handle)
+{
+    (void)pthread_setspecific(s_ebr_tls_key, handle);
+}
+
+static cobalt_ebr_handle_t *ebr_tls_get(void)
+{
+    return (cobalt_ebr_handle_t *)pthread_getspecific(s_ebr_tls_key);
+}
+#else
+static INIT_ONCE s_ebr_key_once  = INIT_ONCE_STATIC_INIT;
+static DWORD     s_ebr_tls_index = FLS_OUT_OF_INDEXES;
+
+static VOID WINAPI ebr_tls_destructor(PVOID val)
+{
+    if (val) {
+        cobalt_ebr_handle_t *h = (cobalt_ebr_handle_t *)val;
+        if (atomic_load_explicit(&h->registered, memory_order_acquire)) {
+            cobalt_ebr_unregister(h);
+        }
+    }
+}
+
+static BOOL CALLBACK ebr_init_tls_key(PINIT_ONCE once, PVOID param, PVOID *context)
+{
+    (void)once;
+    (void)param;
+    (void)context;
+    s_ebr_tls_index = FlsAlloc(ebr_tls_destructor);
+    return s_ebr_tls_index != FLS_OUT_OF_INDEXES;
+}
+
+static int ebr_tls_init(void)
+{
+    if (!InitOnceExecuteOnce(&s_ebr_key_once, ebr_init_tls_key, NULL, NULL)) {
+        return -1;
+    }
+    return s_ebr_tls_index != FLS_OUT_OF_INDEXES ? 0 : -1;
+}
+
+static void ebr_tls_set(cobalt_ebr_handle_t *handle)
+{
+    if (s_ebr_tls_index != FLS_OUT_OF_INDEXES) {
+        (void)FlsSetValue(s_ebr_tls_index, handle);
+    }
+}
+
+static cobalt_ebr_handle_t *ebr_tls_get(void)
+{
+    if (s_ebr_tls_index == FLS_OUT_OF_INDEXES) {
+        return NULL;
+    }
+    return (cobalt_ebr_handle_t *)FlsGetValue(s_ebr_tls_index);
 }
 #endif
 
@@ -195,13 +257,18 @@ cobalt_ebr_t *cobalt_ebr_create(cobalt_allocator_t *alloc)
     ebr->allocator = effective_alloc;
 
     ebr->orphan_lock = cobalt_mutex_create();
+    if (!ebr->orphan_lock) {
+        ebr_free(ebr, ebr);
+        return NULL;
+    }
     for (size_t i = 0; i < 3; i++) {
         ebr->orphaned_retired[i] = NULL;
     }
-
-#ifndef _WIN32
-    (void)pthread_once(&s_ebr_key_once, ebr_init_tls_key);
-#endif
+    if (ebr_tls_init() != 0) {
+        cobalt_mutex_destroy(ebr->orphan_lock);
+        ebr_free(ebr, ebr);
+        return NULL;
+    }
 
     return ebr;
 }
@@ -216,11 +283,9 @@ void cobalt_ebr_destroy(cobalt_ebr_t *ebr)
     cobalt_ebr_handle_t *curr = atomic_load_explicit(&ebr->head_handle, memory_order_relaxed);
     while (curr) {
         cobalt_ebr_handle_t *next = atomic_load_explicit(&curr->next, memory_order_relaxed);
-#ifndef _WIN32
-        if (pthread_getspecific(s_ebr_tls_key) == curr) {
-            pthread_setspecific(s_ebr_tls_key, NULL);
+        if (ebr_tls_get() == curr) {
+            ebr_tls_set(NULL);
         }
-#endif
         atomic_store_explicit(&curr->registered, false, memory_order_relaxed);
         atomic_store_explicit(&curr->active_epoch, 0, memory_order_relaxed);
         for (size_t i = 0; i < 3; i++) {
@@ -245,7 +310,7 @@ void cobalt_ebr_destroy(cobalt_ebr_t *ebr)
 
 cobalt_ebr_handle_t *cobalt_ebr_register(cobalt_ebr_t *ebr)
 {
-    if (!ebr) {
+    if (!ebr || !ebr->orphan_lock) {
         return NULL;
     }
 
@@ -275,9 +340,7 @@ cobalt_ebr_handle_t *cobalt_ebr_register(cobalt_ebr_t *ebr)
             }
             curr->retired_count = 0;
             cobalt_mutex_unlock(ebr->orphan_lock);
-#ifndef _WIN32
-            pthread_setspecific(s_ebr_tls_key, curr);
-#endif
+            ebr_tls_set(curr);
             return curr;
         }
         curr = atomic_load_explicit(&curr->next, memory_order_acquire);
@@ -307,9 +370,7 @@ cobalt_ebr_handle_t *cobalt_ebr_register(cobalt_ebr_t *ebr)
 
     atomic_fetch_add_explicit(&ebr->total_handles, 1, memory_order_relaxed);
 
-#ifndef _WIN32
-    pthread_setspecific(s_ebr_tls_key, handle);
-#endif
+    ebr_tls_set(handle);
 
     return handle;
 }
@@ -320,11 +381,9 @@ void cobalt_ebr_unregister(cobalt_ebr_handle_t *handle)
         return;
     }
 
-#ifndef _WIN32
-    if (pthread_getspecific(s_ebr_tls_key) == handle) {
-        pthread_setspecific(s_ebr_tls_key, NULL);
+    if (ebr_tls_get() == handle) {
+        ebr_tls_set(NULL);
     }
-#endif
 
     cobalt_ebr_t *ebr = handle->owner;
 

@@ -10,8 +10,8 @@
  *          and singly-linked free-list embedded within the allocated blocks themselves.
  */
 
-#include "cobalt/memory/allocator.h"
 #include "cobalt/memory/slab.h"
+#include "cobalt/memory/allocator.h"
 #include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>

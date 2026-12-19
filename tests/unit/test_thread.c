@@ -46,7 +46,7 @@ void test_thread_mutex_counter(void)
 }
 
 static cobalt_cond_t *g_cond;
-static int            g_flag = 0;
+static int            g_flag         = 0;
 static int            g_signal_ready = 0;
 
 static void *signal_thread(void *arg)
@@ -68,10 +68,10 @@ void test_thread_cond_signal(void)
 {
     printf("Testing condition variable signal...\n");
 
-    g_flag  = 0;
+    g_flag         = 0;
     g_signal_ready = 0;
-    g_mutex = cobalt_mutex_create();
-    g_cond  = cobalt_cond_create();
+    g_mutex        = cobalt_mutex_create();
+    g_cond         = cobalt_cond_create();
     TEST_ASSERT(g_mutex != NULL);
     TEST_ASSERT(g_cond != NULL);
 
@@ -116,7 +116,10 @@ void test_thread_null_safety(void)
     cobalt_mutex_destroy(NULL);
     cobalt_cond_destroy(NULL);
     cobalt_thread_yield();
-    TEST_ASSERT(cobalt_thread_self() != 0);
+    uintptr_t self_id = cobalt_thread_self();
+    TEST_ASSERT(self_id != 0);
+    TEST_ASSERT(cobalt_thread_self() == self_id);
+    TEST_ASSERT(cobalt_cond_timedwait(NULL, NULL, 1) == COBALT_COND_ERROR);
     printf("  Null safety: OK\n");
 }
 
@@ -164,10 +167,10 @@ void test_thread_cond_broadcast(void)
 {
     printf("Testing condition variable broadcast...\n");
 
-    g_bcast_count = 0;
+    g_bcast_count   = 0;
     g_bcast_waiters = 0;
-    g_bcast_mutex = cobalt_mutex_create();
-    g_bcast_cond  = cobalt_cond_create();
+    g_bcast_mutex   = cobalt_mutex_create();
+    g_bcast_cond    = cobalt_cond_create();
     TEST_ASSERT(g_bcast_mutex != NULL);
     TEST_ASSERT(g_bcast_cond != NULL);
 
@@ -236,4 +239,3 @@ void test_thread(void)
     test_thread_cond_precision();
     printf("  Thread tests completed\n");
 }
-

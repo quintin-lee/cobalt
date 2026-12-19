@@ -40,9 +40,12 @@ typedef void *cobalt_platform_handle_t;
 #elif __APPLE__
 /** @brief Defined when building for the macOS platform (compile-time feature macro) */
 #define COBALT_IS_MACOS 1
-#else
+#elif defined(__linux__)
 /** @brief Defined when building for the Linux platform (compile-time feature macro) */
 #define COBALT_IS_LINUX 1
+#else
+/** @brief Defined when building for an otherwise unrecognized platform */
+#define COBALT_IS_OTHER 1
 #endif
 
 /**

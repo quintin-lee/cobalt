@@ -55,6 +55,7 @@ typedef struct cobalt_worker {
 
 struct cobalt_threadpool {
     size_t              num_workers;
+    size_t              deque_count;
     cobalt_worker_t    *workers;
     cobalt_lfqueue_t   *global_queue;
     cobalt_allocator_t *alloc;
@@ -255,6 +256,7 @@ cobalt_threadpool_t *cobalt_threadpool_create_with_config(const cobalt_threadpoo
             cobalt_threadpool_destroy(pool);
             return NULL;
         }
+        pool->deque_count = i + 1;
     }
 
     for (size_t i = 0; i < num_workers; i++) {
@@ -307,7 +309,7 @@ void cobalt_threadpool_destroy(cobalt_threadpool_t *pool)
          * be inside a work-stealing scan over its peers' deques while this
          * teardown runs, so freeing any deque before all joins complete would
          * release memory a still-running worker is reading. */
-        for (size_t i = 0; i < pool->num_workers; i++) {
+        for (size_t i = 0; i < pool->deque_count; i++) {
             chase_lev_destroy(&pool->workers[i].local_deque, pool->alloc);
         }
         pool->alloc->free(pool->alloc, pool->workers);

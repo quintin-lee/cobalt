@@ -6,8 +6,13 @@
  * Uses pthreads on Unix and Win32 API on Windows.
  */
 
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "cobalt/platform/thread.h"
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef __APPLE__
 #define COBALT_OS_DARWIN
@@ -162,10 +167,20 @@ cobalt_cond_t *cobalt_cond_create(void)
 #ifdef _WIN32
     InitializeConditionVariable(&c->cv);
 #else
-    if (pthread_cond_init(&c->c, NULL) != 0) {
+    pthread_condattr_t attr;
+    if (pthread_condattr_init(&attr) != 0) {
         free(c);
         return NULL;
     }
+#if !defined(__APPLE__)
+    (void)pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
+#endif
+    if (pthread_cond_init(&c->c, &attr) != 0) {
+        pthread_condattr_destroy(&attr);
+        free(c);
+        return NULL;
+    }
+    pthread_condattr_destroy(&attr);
 #endif
     return c;
 }
@@ -241,34 +256,52 @@ void cobalt_cond_broadcast(cobalt_cond_t *c)
  * @param c Pointer to the condition variable
  * @param m Pointer to the associated mutex
  * @param timeout_ms Maximum wait time in milliseconds, or negative for no timeout
- * @return 0 if signaled, -1 on timeout, invalid arguments, or wait failure
+ * @return 0 if signaled, COBALT_COND_TIMEDOUT on timeout, COBALT_COND_ERROR on error
  */
 int cobalt_cond_timedwait(cobalt_cond_t *c, cobalt_mutex_t *m, int64_t timeout_ms)
 {
     if (!c || !m) {
-        return -1;
+        return COBALT_COND_ERROR;
     }
 #ifdef _WIN32
     DWORD dwMs = (timeout_ms < 0) ? INFINITE : (DWORD)timeout_ms;
     if (SleepConditionVariableCS(&c->cv, &m->cs, dwMs)) {
         return 0;
     }
-    return -1;
+    return GetLastError() == ERROR_TIMEOUT ? COBALT_COND_TIMEDOUT : COBALT_COND_ERROR;
 #else
     if (timeout_ms < 0) {
-        pthread_cond_wait(&c->c, &m->m);
-        return 0;
+        return pthread_cond_wait(&c->c, &m->m) == 0 ? 0 : COBALT_COND_ERROR;
     }
     struct timespec ts;
+#if defined(__APPLE__)
     clock_gettime(CLOCK_REALTIME, &ts);
-    ts.tv_sec += (time_t)(timeout_ms / 1000);
+#else
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+#endif
+    int64_t sec = timeout_ms / 1000;
+    if (sec > 0) {
+        time_t sec_t = (time_t)sec;
+        if (sec_t < 0 || (int64_t)sec_t != sec) {
+            return COBALT_COND_ERROR;
+        }
+        uint64_t max_sec = (sizeof(time_t) >= 8) ? (uint64_t)INT64_MAX
+                                                 : (((uint64_t)1 << (sizeof(time_t) * 8 - 1)) - 1);
+        if ((uint64_t)ts.tv_sec + (uint64_t)sec > max_sec) {
+            return COBALT_COND_ERROR;
+        }
+        ts.tv_sec += sec_t;
+    }
     ts.tv_nsec += (long)((timeout_ms % 1000) * 1000000L);
     if (ts.tv_nsec >= 1000000000L) {
         ts.tv_sec += 1;
         ts.tv_nsec -= 1000000000L;
     }
     int rc = pthread_cond_timedwait(&c->c, &m->m, &ts);
-    return (rc == 0) ? 0 : -1;
+    if (rc == 0) {
+        return 0;
+    }
+    return rc == ETIMEDOUT ? COBALT_COND_TIMEDOUT : COBALT_COND_ERROR;
 #endif
 }
 
@@ -330,17 +363,20 @@ int cobalt_thread_create(cobalt_thread_fn_t fn, void *arg, cobalt_thread_t *out_
     }
     return 0;
 #else
+    pthread_t *t = NULL;
+    if (out_handle) {
+        t = (pthread_t *)malloc(sizeof(pthread_t));
+        if (!t) {
+            return -1;
+        }
+    }
     pthread_t tmp_tid;
     int       rc = pthread_create(&tmp_tid, NULL, (void *(*)(void *))fn, arg);
     if (rc != 0) {
+        free(t);
         return -1;
     }
     if (out_handle) {
-        pthread_t *t = (pthread_t *)malloc(sizeof(pthread_t));
-        if (!t) {
-            pthread_detach(tmp_tid);
-            return -1;
-        }
         *t          = tmp_tid;
         *out_handle = (cobalt_thread_t)t;
     } else {
@@ -389,6 +425,16 @@ uintptr_t cobalt_thread_self(void)
 #ifdef _WIN32
     return (uintptr_t)GetCurrentThreadId();
 #else
-    return (uintptr_t)pthread_self();
+    /* Hash the platform pthread_t representation so struct-based pthread_t
+     * implementations remain portable and stable for the calling thread. */
+    pthread_t     tid = pthread_self();
+    unsigned char bytes[sizeof(pthread_t)];
+    memcpy(bytes, &tid, sizeof(pthread_t));
+    uint64_t hash = 1469598103934665603ULL;
+    for (size_t i = 0; i < sizeof(pthread_t); i++) {
+        hash ^= bytes[i];
+        hash *= 1099511628211ULL;
+    }
+    return (uintptr_t)(hash == 0 ? 1 : hash);
 #endif
 }

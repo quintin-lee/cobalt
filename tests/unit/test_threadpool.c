@@ -514,6 +514,93 @@ void test_pool_allocator_inject(void)
 /* Main Module Test Entry                                                     */
 /* -------------------------------------------------------------------------- */
 
+/* OOM cleanup sweep: fail each injected allocation in turn and require that
+ * every partially constructed pool releases everything it acquired. */
+typedef struct tp_fail_alloc {
+    cobalt_allocator_t base;
+    int                alloc_calls;
+    int                fail_at;
+    void              *live[256];
+    int                live_count;
+} tp_fail_alloc_t;
+
+static void tp_fail_track(tp_fail_alloc_t *ctx, void *ptr)
+{
+    if (ptr && ctx->live_count < 256) {
+        ctx->live[ctx->live_count++] = ptr;
+    }
+}
+
+static void tp_fail_untrack(tp_fail_alloc_t *ctx, void *ptr)
+{
+    for (int i = 0; i < ctx->live_count; i++) {
+        if (ctx->live[i] == ptr) {
+            ctx->live[i] = ctx->live[--ctx->live_count];
+            return;
+        }
+    }
+}
+
+static void *tp_fail_alloc(cobalt_allocator_t *self, size_t size)
+{
+    tp_fail_alloc_t *ctx = (tp_fail_alloc_t *)self;
+    ctx->alloc_calls++;
+    if (ctx->fail_at > 0 && ctx->alloc_calls >= ctx->fail_at) {
+        return NULL;
+    }
+    void *ptr = malloc(size);
+    tp_fail_track(ctx, ptr);
+    return ptr;
+}
+
+static void tp_fail_free(cobalt_allocator_t *self, void *ptr)
+{
+    tp_fail_alloc_t *ctx = (tp_fail_alloc_t *)self;
+    tp_fail_untrack(ctx, ptr);
+    free(ptr);
+}
+
+static void *tp_fail_realloc(cobalt_allocator_t *self, void *ptr, size_t size)
+{
+    tp_fail_alloc_t *ctx = (tp_fail_alloc_t *)self;
+    tp_fail_untrack(ctx, ptr);
+    void *out = realloc(ptr, size);
+    if (out) {
+        tp_fail_track(ctx, out);
+    } else if (ptr) {
+        tp_fail_track(ctx, ptr);
+    }
+    return out;
+}
+
+static void test_threadpool_oom_cleanup(void)
+{
+    printf("Testing threadpool partial-construction OOM cleanup...\n");
+
+    for (int fail_at = 1; fail_at <= 12; fail_at++) {
+        tp_fail_alloc_t ctx;
+        memset(&ctx, 0, sizeof(ctx));
+        ctx.base.alloc   = tp_fail_alloc;
+        ctx.base.free    = tp_fail_free;
+        ctx.base.realloc = tp_fail_realloc;
+        ctx.fail_at      = fail_at;
+
+        cobalt_threadpool_config_t cfg = {
+            .num_threads       = 4,
+            .local_queue_size  = 8,
+            .global_queue_size = 8,
+            .alloc             = &ctx.base,
+        };
+        cobalt_threadpool_t *pool = cobalt_threadpool_create_with_config(&cfg);
+        if (pool) {
+            cobalt_threadpool_destroy(pool);
+        }
+        TEST_ASSERT(ctx.live_count == 0);
+    }
+
+    printf("  Threadpool OOM cleanup: OK\n");
+}
+
 void test_threadpool(void)
 {
     printf("Testing threadpool module...\n");
@@ -526,5 +613,6 @@ void test_threadpool(void)
     test_threadpool_recursive_deadlock_free();
     test_threadpool_parallel_for();
     test_pool_allocator_inject();
+    test_threadpool_oom_cleanup();
     printf("  Threadpool tests completed\n");
 }

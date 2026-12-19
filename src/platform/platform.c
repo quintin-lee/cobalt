@@ -16,11 +16,13 @@
 cobalt_platform_id_t cobalt_platform_get_id(void)
 {
 #ifdef COBALT_IS_WINDOWS
-    return 1; /* Return Windows platform identifier */
-#elif COBALT_IS_MACOS
-    return 2; /* Return macOS platform identifier */
+    return COBALT_PLATFORM_WINDOWS;
+#elif defined(COBALT_IS_MACOS)
+    return COBALT_PLATFORM_MACOS;
+#elif defined(COBALT_IS_LINUX)
+    return COBALT_PLATFORM_LINUX;
 #else
-    return 3; /* Return Linux platform identifier by default */
+    return COBALT_PLATFORM_OTHER;
 #endif
 }
 
