@@ -1,19 +1,22 @@
 # SPEC: Concrete Collections (Layer 4)
 
 **Module:** `include/cobalt/container/`, `src/container/`  
-**Files:** `vector.h`, `list.h`, `hashmap.h`, `treemap.h`, `stack.h`, `queue.h`, `deque.h`, `set.h`, `buffer.h`, `lfqueue.h`, and corresponding `.c` files
+**Files:** `vector.h`, `list.h`, `hashmap.h`, `treemap.h`, `stack.h`, `queue.h`, `deque.h`, `set.h`, `buffer.h`, `lfqueue.h`, `lfskiplist.h`, `lfhashmap.h`, `shm_ring.h`, `threadsafewrapper.h`, and corresponding `.c` files
 
 ## 1. Overview
 
 The Concrete Collection layer implements robust, high-performance data structures built on top of Layer 5 interface contracts (`Sequence`, `Map`, `Iterator`) and Layer 7 memory allocators.
 
-As of Cobalt v2.7.0, the container family encompasses 11 specialized data structures:
+As of Cobalt v2.8.0, the container family encompasses 13 specialized data structures:
 - **Sequential**: Vector (dynamic array), List (doubly-linked), Deque (double-ended list), Stack (LIFO), Queue (FIFO)
-- **Associative**: HashMap (chaining hash table), TreeMap (red-black tree), Set (hash set)
+- **Associative**: HashMap (Robin Hood open addressing), TreeMap (red-black tree), Set (hash set)
 - **High-Performance Stream & Concurrency**:
   - `cobalt_buffer_t`: Layer 4 dynamic zero-copy stream buffer with 3-zone sliding layout and vectorized socket I/O
   - `cobalt_lfqueue_t`: Dmitry Vyukov bounded lock-free MPMC queue with cache-line alignment
   - `cobalt_lfskiplist_t`: Fraser / Herlihy-Lev-Shavit lock-free concurrent skip list with 3-Epoch safe memory reclamation (EBR)
+  - `cobalt_lfhashmap_t`: lock-free concurrent split-ordered hashmap (Shalev & Shavit) with EBR
+  - `cobalt_shm_spsc_t` / `cobalt_shm_mpmc_t`: lock-free shared-memory rings (SPSC variable-length, Vyukov MPMC slot queue)
+  - `cobalt_threadsafewrapper_*`: mutex-guarded thread-safe wrappers for the containers
 
 All collections accept allocator injection at construction time, facilitating whole-heap arena or pool allocation.
 
@@ -157,7 +160,7 @@ struct cobalt_lfqueue {
 ### 5.1 HashMap (Hash Table)
 - **Header:** `container/hashmap.h` | **Source:** `src/container/hashmap.c`
 - **Interfaces:** `Map` + `Iterable`
-- **Properties**: Separate chaining hash table, $O(1)$ average get/put/remove, automatic 2x rehash at $75\%$ load factor.
+- **Properties**: Robin Hood open addressing with backward-shift deletion, $O(1)$ average get/put/remove, automatic 2x rehash at $75\%$ load factor.
 - **Advanced Features**:
   - `cobalt_hashmap_create_ext`: explicit initial bucket count and custom allocator
   - `cobalt_hashmap_set_funcs`: dynamic hash/equality callback replacement

@@ -5,7 +5,9 @@
 
 ## 1. Overview
 
-The Core Object System provides the foundation for Cobalt's object-oriented capabilities in C11. It implements single inheritance with multi-interface support, read-only vtables, RTTI type checking, and atomic reference counting.
+The Core Object System provides the foundation for Cobalt's object-oriented capabilities in C11.
+It implements single inheritance with multi-interface support, runtime-registered methods and
+properties, RTTI, and atomic reference counting.
 
 ## 2. Data Structures
 
@@ -15,12 +17,13 @@ All public objects begin with this header:
 
 ```c
 typedef struct cobalt_object {
-    uint64_t ref_count;       // Atomic reference count
-    cobalt_class_t *class;    // Pointer to class metadata
+    _Atomic uint64_t ref_count;      // Atomic reference count
+    cobalt_class_t *class;           // Pointer to class metadata (RTTI)
 } cobalt_object_t;
 ```
 
-The object layout ensures ABI compatibility - any pointer to a derived object can be safely cast to `cobalt_object_t*`.
+`_Static_assert`s in `object.h` keep `ref_count` at offset 0 and `class` immediately after it,
+so any derived object pointer can be safely cast to `cobalt_object_t *`.
 
 ### 2.2 CobaltClass (Type Metadata)
 
@@ -37,17 +40,19 @@ typedef struct cobalt_property {
 } cobalt_property_t;
 
 typedef struct cobalt_class {
-    const char *name;               // Class name (RTTI)
-    size_t method_count;
-    cobalt_method_t **methods;      // Vtable (read-only after init)
-    size_t property_count;
-    cobalt_property_t **properties;
-    cobalt_class_t *base_class;     // Single inheritance parent
-    int abstract;                   // Abstract class flag
+    const char          *name;
+    size_t               method_count;
+    cobalt_method_t    **methods;
+    size_t               property_count;
+    cobalt_property_t  **properties;
+    struct cobalt_class *base_class;     // Single inheritance parent
+    int                  abstract;       // Abstract class flag
+    cobalt_allocator_t  *alloc;          // Allocator inherited by objects
 } cobalt_class_t;
 ```
 
-Vtables are initialized at build time or during static initialization and then made read-only by placing them in `.rodata`.
+Methods and properties are registered at runtime (not build-time `.rodata` vtables); the class
+owns its name and tables and frees them in `cobalt_class_destroy`.
 
 ## 3. API Reference
 
@@ -55,44 +60,41 @@ Vtables are initialized at build time or during static initialization and then m
 
 | Function | Description |
 |----------|-------------|
-| `cobalt_object_new(cls, extra_size)` | Allocate new object with optional extra space |
-| `cobalt_object_ref(obj)` | Increment reference count |
-| `cobalt_object_unref(obj)` | Decrement; free when count reaches zero |
+| `cobalt_object_new(cls, extra_size)` | Allocate object with ref_count = 1; allocation uses the class's allocator (or the system allocator) |
+| `cobalt_object_ref(obj)` | Increment reference count (thread-safe) |
+| `cobalt_object_unref(obj)` | Decrement; free the object memory when the count reaches zero (no destructor callback) |
 | `cobalt_object_get_class(obj)` | Return class metadata for RTTI |
+| `cobalt_object_get_ref_count(obj)` | Return the current reference count |
 
 ### 3.2 Class Management
 
 | Function | Description |
 |----------|-------------|
-| `cobalt_class_create(name, base)` | Create a new class (with optional base class) |
+| `cobalt_class_create(name, base)` | Create a class (with optional base class) |
+| `cobalt_class_create_with_allocator(name, base, alloc)` | Create a class whose metadata and objects use `alloc` |
 | `cobalt_class_add_method(cls, name, invoke)` | Register a method on the class |
+| `cobalt_class_add_property(cls, name, get, set)` | Register a property with getter/setter |
+| `cobalt_class_is_abstract(cls)` | Query the abstract flag |
 | `cobalt_class_destroy(cls)` | Free class resources |
 
-### 3.3 Interface Querying
+### 3.3 Interface Support
 
 ```c
-// Check if an object supports an interface
 int cobalt_object_implements(cobalt_object_t *obj, cobalt_interface_t *iface);
-
-// Get interface vtable (similar to COM QueryInterface)
-void *cobalt_object_query_interface(cobalt_object_t *obj, const char *iface_name);
 ```
+
+Interfaces are created/destroyed with `cobalt_interface_new` / `cobalt_interface_destroy` (and
+`*_with_allocator` variants). There is no `cobalt_object_query_interface` or
+`cobalt_object_inject_interface` function; use `cobalt_object_implements` for interface checks.
 
 ## 4. Usage Example
 
 ```c
-// Create a class hierarchy
 cobalt_class_t *base_cls = cobalt_class_create("Base", NULL);
 cobalt_class_t *derived_cls = cobalt_class_create("Derived", base_cls);
 
-// Create an instance
 cobalt_object_t *obj = cobalt_object_new(derived_cls, sizeof(MyData));
 
-// Use interfaces (multi-injection)
-cobalt_interface_t *seq_iface = create_sequence_iface();
-cobalt_object_inject_interface(obj, seq_iface);
-
-// Reference counted lifecycle
 cobalt_object_ref(obj);
 // ... use obj ...
 cobalt_object_unref(obj);
@@ -100,10 +102,12 @@ cobalt_object_unref(obj);
 
 ## 5. Thread Safety
 
-- Reference count operations use `stdatomic` guarantees (LOCK-FREE on target platform)
-- Vtables are immutable after construction → safe for concurrent reads
-- Class creation is not thread-safe; must be serialized during initialization phase
+- Reference count operations use C11 atomics (lock-free on supported platforms).
+- Vtable/method tables are read-only after initialization, so reads are safe concurrently.
+- Class creation is not thread-safe; serialize during initialization.
 
 ## 6. Memory Allocation
 
-Objects are allocated using an allocator injected at construction time. The default system allocator (`malloc`/`free`) may be overridden with custom allocators (Arena, Pool, Slab) for specialized memory management strategies.
+Objects are allocated using the allocator attached to their class (`cobalt_class_create_with_allocator`),
+falling back to the system allocator. There is no separate `cobalt_object_new_with_allocator`
+function — allocator selection happens at class creation time.

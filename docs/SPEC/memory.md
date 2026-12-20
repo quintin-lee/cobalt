@@ -1,7 +1,7 @@
 # SPEC: Memory Subsystem (Layer 7a)
 
 **Module:** `include/cobalt/memory/`, `src/memory/`  
-**Files:** allocator.h, arena.h, allocator.c, arena.c
+**Files:** allocator.h, arena.h, pool.h, slab.h, ebr.h, checking_allocator.h, and corresponding `.c` files
 
 ## 1. Overview
 
@@ -27,9 +27,9 @@ Wraps standard `malloc`/`free`/`realloc`:
 
 ```c
 static const cobalt_allocator_t system_allocator = {
-    .alloc  = malloc,
-    .free   = free,
-    .realloc = realloc
+    .alloc   = sys_alloc,   /* wraps malloc */
+    .free    = sys_free,    /* wraps free */
+    .realloc = sys_realloc  /* wraps realloc */
 };
 ```
 
@@ -45,13 +45,23 @@ Pre-allocates a contiguous memory block. Allocation proceeds by bumping a pointe
 - `cobalt_arena_reset(arena)` — deallocate all at once
 - `cobalt_arena_destroy(arena)` — free buffer
 
-### 3.3 PoolAllocator (Planned)
+### 3.3 PoolAllocator (Implemented)
 
-Future extension: fixed-size block pool to prevent fragmentation for frequent small allocations.
+`cobalt_pool_t` is a fixed-size block pool (`cobalt_pool_create`, `cobalt_pool_alloc`,
+`cobalt_pool_free`, `cobalt_pool_destroy`) that prevents fragmentation for frequent small
+allocations. `cobalt_pool_create_with_allocator` injects a backing allocator.
 
-### 3.4 SlabAllocator (Planned)
+### 3.4 SlabAllocator (Implemented)
 
-Future extension: object-caching slab allocator for predictable allocation latency.
+`cobalt_slab_t` is a size-class slab allocator (`cobalt_slab_create`, `cobalt_slab_alloc`,
+`cobalt_slab_free`, `cobalt_slab_destroy`) with `cobalt_slab_create_with_allocator` for
+allocator injection.
+
+### 3.4b Hardened Checking Allocator
+
+`cobalt_checking_allocator_t` wraps the system allocator with canaries, a live-block registry
+(double-free / foreign-pointer detection), header magic, poison-on-free, and leak reports at
+destroy. A violation handler supports non-aborting observation. See `checking_allocator.h`.
 
 ### 3.5 3-Epoch Safe Memory Reclamation Engine (`cobalt_ebr_t`)
 
@@ -68,31 +78,29 @@ Pure C11 wait-free memory reclamation based on Keir Fraser / Herlihy-Lev-Shavit 
 - **Quiescence Barrier**: `cobalt_ebr_sync` synchronously drives 3 epoch transitions for deterministic cleanup and teardown.
 
 ```c
-cobalt_ebr_t *ebr = cobalt_ebr_create();
-cobalt_ebr_enter(ebr);
+cobalt_ebr_t *ebr = cobalt_ebr_create(NULL);
+cobalt_ebr_handle_t *h = cobalt_ebr_register(ebr);
+cobalt_ebr_enter(h);
 // ... read lock-free data structures safely ...
-cobalt_ebr_exit(ebr);
-// Retire unlinked node:
-cobalt_ebr_retire(ebr, node, free);
+cobalt_ebr_exit(h);
+// Retire an unlinked node (free_fn(ptr, user_data)):
+cobalt_ebr_retire(h, node, my_free_fn, user_data);
+cobalt_ebr_unregister(h);
 cobalt_ebr_destroy(ebr);
 ```
 
 ## 4. Allocator Injection Pattern
 
-Objects accept an allocator parameter at construction, stored externally to keep object headers compact:
+Objects inherit the allocator attached to their class at class-creation time
+(`cobalt_class_create_with_allocator`), keeping the object header fixed-size:
 
 ```c
-typedef struct {
-    cobalt_object_t base;     // Standard object header (ref_count + class)
-    MyData data;              // Application-specific payload
-    cobalt_allocator_t *alloc; // Allocator for data memory
-} MyDerivedObject;
-
-MyDerivedObject *myobj = cobalt_object_new_with_allocator(
-    &MyDerivedClass, sizeof(MyData), &arena_allocator);
+cobalt_class_t *cls = cobalt_class_create_with_allocator("MyClass", NULL, &arena_allocator);
+cobalt_object_t *obj = cobalt_object_new(cls, sizeof(MyData));
 ```
 
-This pattern keeps the object header fixed-size while allowing per-object memory strategy customization.
+There is no `cobalt_object_new_with_allocator`; allocator selection happens at class creation.
+The same injection pattern applies to containers (e.g. `cobalt_vector_create_with_allocator`).
 
 ## 5. Error Handling on Allocation
 

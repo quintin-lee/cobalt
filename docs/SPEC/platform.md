@@ -12,12 +12,15 @@ Platform abstraction encapsulates OS/hardware differences, providing uniform pri
 Conditional defines in `platform.h`:
 
 ```c
-#ifdef _WIN32
-    #define COBALT_PLATFORM_WINDOWS 1
+/* Defined in platform.h — use these for platform branching */
+#if defined(_WIN32)
+    #define COBALT_IS_WINDOWS 1
 #elif defined(__APPLE__)
-    #define COBALT_PLATFORM_MACOS 1
+    #define COBALT_IS_MACOS 1
+#elif defined(__linux__)
+    #define COBALT_IS_LINUX 1
 #else
-    #define COBALT_LINUX 1
+    #define COBALT_IS_OTHER 1
 #endif
 ```
 
@@ -34,8 +37,9 @@ Wrapped around `<stdatomic.h>` for C11 compliance:
 
 ```c
 typedef struct cobalt_atomic {
-    int value;  // In real impl: _Atomic int or similar
+    _Atomic int value;
 } cobalt_atomic_t;
+/* Layout-compatible with a single int (enforced by _Static_assert). */
 
 cobalt_atomic_t cobalt_atomic_create(int initial);
 int       cobalt_atomic_get(cobalt_atomic_t *a);
