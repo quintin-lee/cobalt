@@ -5,7 +5,7 @@
 
 ## Overview
 
-The Container module provides 10 industrial-grade data structures. Sequential and associative containers store `void *` pointers without taking data ownership. The stream buffer (`cobalt_buffer_t`) provides dynamic contiguous byte storage, and the lock-free queue (`cobalt_lfqueue_t`) provides ultra-high-throughput concurrent pointer exchange.
+The Container module provides 13 data structures. Sequential and associative containers store `void *` pointers without taking data ownership. The stream buffer (`cobalt_buffer_t`) provides dynamic contiguous byte storage, and the lock-free queue (`cobalt_lfqueue_t`) provides ultra-high-throughput concurrent pointer exchange. This document covers the common sequential/associative containers and buffer/LFQueue; the lock-free skiplist/hashmap, SHM rings, and thread-safe wrappers have their own headers (`lfskiplist.h`, `lfhashmap.h`, `shm_ring.h`, `threadsafewrapper.h`).
 
 | Container | Type | Time Complexity | Notes |
 |:---|:---|:---:|:---|
@@ -14,7 +14,7 @@ The Container module provides 10 industrial-grade data structures. Sequential an
 | **Stack** | LIFO | $O(1)$ push/pop/peek | Singly-linked list |
 | **Queue** | FIFO | $O(1)$ enqueue/dequeue/peek | Singly-linked list with tail pointer |
 | **Deque** | Double-ended | $O(1)$ push/pop both ends | Doubly-linked list |
-| **HashMap** | Hash table | $O(1)$ avg put/get/remove | Separate chaining, auto-rehash at 75% |
+| **HashMap** | Hash table | $O(1)$ avg put/get/remove | Robin Hood open addressing, auto-rehash at 75% |
 | **TreeMap** | Red-Black Tree | $O(\log N)$ put/get/remove | Self-balancing BST, sorted key traversal |
 | **Set** | Hash set | $O(1)$ avg insert/contains/remove | Unique items, backed by hash table |
 | **Buffer** | Stream buffer | $O(1)$ append/prepend/peek | 3-zone sliding layout, vectorized `readv` |
@@ -209,7 +209,7 @@ size_t          cobalt_queue_size(cobalt_queue_t *queue);
 ```c
 /* HashMap */
 cobalt_hashmap_t *cobalt_hashmap_create(size_t initial_buckets);
-cobalt_hashmap_t *cobalt_hashmap_create_ext(size_t initial_buckets, cobalt_hash_func_t hash_func, cobalt_equal_func_t equal_func, cobalt_allocator_t *alloc);
+cobalt_hashmap_t *cobalt_hashmap_create_ext(size_t initial_buckets, cobalt_hash_func_t hash_func, cobalt_equal_func_t equal_func);
 void              cobalt_hashmap_destroy(cobalt_hashmap_t *map);
 int               cobalt_hashmap_put(cobalt_hashmap_t *map, const char *key, void *value);
 void             *cobalt_hashmap_get(cobalt_hashmap_t *map, const char *key);

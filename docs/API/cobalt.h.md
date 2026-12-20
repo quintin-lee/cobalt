@@ -20,15 +20,15 @@ This document documents the stable public API that applications and extension mo
 |----------|-----------|----------|
 | `cobalt_object_new` | `cobalt_object_t *cobalt_object_new(cobalt_class_t *cls, size_t extra_size)` | Allocates object with ref_count=1, class pointer set, returns NULL on OOM |
 | `cobalt_object_ref` | `void cobalt_object_ref(cobalt_object_t *obj)` | Increments ref_count; no-op if obj is NULL |
-| `cobalt_object_unref` | `void cobalt_object_unref(cobalt_object_t *obj)` | Decrements; when count reaches 0, calls destroy callback registered with class (if any) then frees memory |
+| `cobalt_object_unref` | `void cobalt_object_unref(cobalt_object_t *obj)` | Decrements; frees the object memory when count reaches 0. No destructor callback is invoked. |
 | `cobalt_object_get_class` | `cobalt_class_t *cobalt_object_get_class(cobalt_object_t *obj)` | Returns NULL if obj is NULL, else returns associated class metadata |
+| `cobalt_object_get_ref_count` | `uint64_t cobalt_object_get_ref_count(cobalt_object_t *obj)` | Returns the current reference count (0 for NULL) |
 
-### Class Metadata Queries
+### Interface Queries
 
 | Function | Signature | Behavior |
 |----------|-----------|----------|
-| `cobalt_object_is_instance_of` | `int cobalt_object_is_instance_of(cobalt_object_t *obj, cobalt_class_t *cls)` | Checks if obj's class (or any ancestor) matches cls — supports single-inheritance hierarchy check |
-| `cobalt_object_query_interface` | `void *cobalt_object_query_interface(cobalt_object_t *obj, const char *iface_name)` | If obj implements named interface, returns pointer to its vtable; otherwise NULL |
+| `cobalt_object_implements` | `int cobalt_object_implements(cobalt_object_t *obj, cobalt_interface_t *iface)` | Returns non-zero if the object implements the given interface |
 
 ### Class Management
 
@@ -69,7 +69,7 @@ When allocating memory through an allocator that fails (returns NULL), the error
 |----------|-----------|-------------|
 | `cobalt_error_get_message` | `const char *cobalt_error_get_message(cobalt_error_t code)` | Maps error code to descriptive string; never returns NULL |
 | `cobalt_error_set` | `void cobalt_error_set(cobalt_error_t *err_ptr, cobalt_error_t code)` | Writes code to caller-provided storage; err_ptr may be NULL (no-op) |
-| `cobalt_error_get_current` | `cobalt_error_t cobalt_error_get_current(void)` | Returns thread-local last error; implemented as COBALT_SUCCESS in v2.0 (placeholder for future TLS support) |
+| `cobalt_error_get_current` | `cobalt_error_t cobalt_error_get_current(void)` | Returns the last error recorded in thread-local storage (`_Thread_local`) |
 
 ### Logging
 

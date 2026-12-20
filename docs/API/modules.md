@@ -31,12 +31,8 @@ typedef union {
     char  *string;
 } json_value_t;
 
-struct json_node {
-    json_type_t type;
-    json_value_t value;
-    struct json_node *next;  /* next element (array) or next KV pair (object) */
-    char *key;               /* object key, NULL for arrays/root */
-};
+/* json_node_t is opaque — use the accessor functions below. */
+typedef struct json_node json_node_t;
 ```
 
 ### Core Operations
@@ -47,18 +43,21 @@ char        *cobalt_json_serialize(json_node_t *node);
 void         cobalt_json_destroy(json_node_t *node);
 
 /* Allocator-injectable variants */
-json_node_t *json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc);
-char        *json_serialize_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
-void         json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
+json_node_t *cobalt_json_parse_with_alloc(const char *text, cobalt_allocator_t *alloc);
+char        *cobalt_json_serialize_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
+void         cobalt_json_destroy_with_alloc(json_node_t *node, cobalt_allocator_t *alloc);
+json_node_t *cobalt_json_parse_with_arena(const char *text, cobalt_arena_t *arena);
 ```
 
 | Function | Behavior |
 |:---|:---|
 | `cobalt_json_parse` | Parses JSON string into a node tree using system allocator. Returns NULL on syntax error. |
-| `json_parse_with_alloc` | Parses JSON string using caller-supplied allocator. |
+| `cobalt_json_parse_with_alloc` | Parses JSON string using caller-supplied allocator. |
+| `cobalt_json_parse_with_arena` | Parses JSON using an arena allocator. |
 | `cobalt_json_serialize` | Serializes node tree into a heap-allocated JSON string (caller must `free`). |
-| `json_serialize_with_alloc` | Serializes node tree; returned buffer must be freed with `alloc->free`. |
+| `cobalt_json_serialize_with_alloc` | Serializes node tree; returned buffer must be freed with `alloc->free`. |
 | `cobalt_json_destroy` | Recursively frees all nodes, strings, and keys. Safe to pass NULL. |
+| `cobalt_json_destroy_with_alloc` | Frees the tree through the supplied allocator. |
 
 ### Navigation & Value Accessors
 
@@ -339,3 +338,18 @@ size_t cobalt_taskgraph_node_count(const cobalt_taskgraph_t *graph);
 - **`cobalt_taskgraph_run_and_wait`**: Starts execution and blocks until all nodes finish. Uses Help-First WaitGroup stealing to ensure zero thread-starvation deadlock.
 - **`cobalt_taskgraph_reset`**: Restores dynamic `remaining_in_degree` to `static_in_degree` across all nodes, enabling re-execution without re-compilation or memory reallocation.
 
+
+---
+
+## 6. Additional Module Headers
+
+This document covers the JSON DOM, event loop, thread pool, parallel sort and TaskGraph
+modules. Two further modules have dedicated headers and are not detailed here:
+
+- **JSON SAX** (`json_sax.h`): streaming SAX parser with callbacks (`cobalt_json_sax_parse`,
+  `cobalt_json_sax_parser_*`). Nested depth is capped at `COBALT_JSON_MAX_DEPTH`.
+- **Shared Memory IPC Channel** (`shm_channel.h`): zero-copy cross-process communication
+  (`cobalt_shm_channel_create`, `cobalt_shm_channel_open`, `cobalt_shm_channel_reserve` /
+  `commit` / `peek` / `consume`, `cobalt_shm_channel_send` / `recv`), with SPSC/MPMC topologies,
+  SPIN/BLOCKING/ADAPTIVE wait policies, and `cobalt_shm_channel_attach_eventloop` for reactor
+  integration. See `README.md` for a worked example.

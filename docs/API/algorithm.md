@@ -1,7 +1,7 @@
 # API Reference — Algorithm Module (Layer 3)
 
 **Module:** `include/cobalt/algorithm/`  
-**Headers:** `sort.h`, `functional.h`
+**Headers:** `sort.h`, `functional.h`, `stream.h`, `regex.h`
 
 ## Overview
 
@@ -170,6 +170,19 @@ Copies elements from `input` to `output` for which `pred(item)` returns non-zero
 Aggregates all elements into a single accumulator starting from `initial`.
 - Returns the resulting accumulator pointer.
 - Returns `initial` untouched if `nmemb == 0` or `fn == NULL`.
+
+### Stream Slicing (`stream.h`)
+
+```c
+void cobalt_stream_take(const void *input, void *output, size_t n, size_t nmemb, size_t size);
+void cobalt_stream_drop(const void *input, void *output, size_t n, size_t nmemb, size_t size, size_t *out_nemb);
+void cobalt_stream_take_while(const void *input, void *output, size_t *nmemb, size_t size, predicate_func_t pred);
+void cobalt_stream_drop_while(const void *input, void *output, size_t *nmemb, size_t size, predicate_func_t pred);
+```
+
+These operate on contiguous element buffers: `take`/`drop` copy the first `n` elements or the
+remainder, while `take_while`/`drop_while` apply a predicate. `*nmemb` is updated with the actual
+element count where applicable.
 
 ---
 
