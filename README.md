@@ -169,19 +169,19 @@ cd build
 
 | Category | Count |
 |----------|-------|
-| Source files (`src/**/*.c`) | 61 |
-| Header files (`include/**/*.h`) | 50 |
-| Test files (`tests/**/*.c`) | 81 |
+| Source files (`src/**/*.c`) | 63 |
+| Header files (`include/**/*.h`) | 51 |
+| Test files (`tests/**/*.c`) | 84 |
 | Benchmark files (`tests/benchmark/*.c`) | 20 |
 | Example files (`examples/*.c`) | 17 |
 | Documentation files (`docs/**/*.md`, `*.md`) | 83 |
 
 | Metric | Value |
 |--------|-------|
-| Total lines of code (src + include) | ~28,700 |
+| Total lines of code (src + include) | ~29,300 |
 | Git commits | 600+ |
 | CTest status | 66/66 passing (100%: 48 unit suites + 18 benchmarks) |
-| Sanitizer status | Clean (ASan/LSan 0 leaks, 0 errors) |
+| Sanitizer status | Clean under ASan/LSan/UBSan/TSan (allocator-injection tests use documented LSan suppressions) |
 
 
 ## Memory Safety Detection
@@ -199,9 +199,10 @@ Cobalt layers several complementary memory-safety mechanisms:
   leak reports at destroy. It is a drop-in `cobalt_allocator_t` and can be
   injected into any container. A violation handler lets tests observe
   corruption without aborting.
-- **Compiler hardening.** `-fstack-protector-strong`, `-fno-strict-overflow`,
-  and (in optimized builds) `-D_FORTIFY_SOURCE=2`; optional
-  `COBALT_ENABLE_UBSAN=ON` traps on the first undefined behaviour.
+- **Compiler hardening.** `-fstack-protector-strong` and `-fno-strict-overflow`
+  are enabled in Debug builds only, so optimised hot paths stay unchanged;
+  optional `COBALT_ENABLE_UBSAN=ON` compiles the whole project with UBSan and
+  traps on the first undefined behaviour.
 - **Sanitizers and fuzzing.** ASan, UBSan, TSan, a combined ASan+UBSan trap
   build, Valgrind, and three ASan+UBSan fuzz harnesses with deterministic
   chaos mutations. All are available via `scripts/verify.sh <action>` and
@@ -229,7 +230,10 @@ Continuous integration runs on every push to `master`:
 | **coverage** | Code coverage reporting with lcov |
 | **abi** | ABI snapshot comparison for breakage detection |
 
-All jobs require passing format and clang-tidy checks before tests run.
+The Linux `build` job enforces format and clang-tidy checks; sanitizer, fuzz,
+coverage and ABI jobs focus on their respective gates, and the Windows MinGW
+jobs are compile-and-test only (clang-tidy's default Windows target cannot
+parse the POSIX types used by the portable code).
 
 ## License
 
@@ -254,7 +258,7 @@ Benchmark results from a single reference machine (x86_64 Linux, Release build, 
 |-----------------------|-----------------|-------------------|-------|
 | **Vector push** | 100k items | ~1.5 ms | Contiguous memory, cache-friendly |
 | **Vector get** | 100k items | ~2.0 ms | O(1) direct indexing |
-| **HashMap put** | 100k string keys | ~92 ms | Separate chaining, bucket masking |
+| **HashMap put** | 100k string keys | ~92 ms | Robin Hood open addressing, backwards-shift deletion |
 | **HashMap get** | 100k string keys | ~100 ms | Average O(1) hash table lookup |
 | **TreeMap put** | 100k string keys | ~173 ms | Red-Black self-balancing BST |
 | **TreeMap get** | 100k string keys | ~212 ms | Guaranteed O(log n) lookup |
