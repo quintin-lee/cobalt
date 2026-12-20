@@ -55,37 +55,37 @@ Cobalt is a comprehensive C11 framework providing object-oriented capabilities, 
 
 | Layer | Module | Files | Status |
 |-------|--------|-------|--------|
-| L8 | Platform | platform.c, atomic.h/.c, thread.h/.c, shm.c, notifier.c | ✅ Complete |
-| L7a | Memory | allocator.c, arena.c, pool.c, slab.c, ebr.c | ✅ Complete |
+| L8 | Platform | platform.c, atomic.c, thread.c, shm.c, notifier.c, debug_assert.c | ✅ Complete |
+| L7a | Memory | allocator.c, arena.c, pool.c, slab.c, ebr.c, checking_allocator.c | ✅ Complete |
 | L7b | Runtime | error.c, error_stack.c, logger.c | ✅ Complete |
 | L6 | Object | object.c, class.c, interface.c | ✅ Complete |
-| L5 | Interface | sequence.h, map.h, iterator.h | ✅ Complete |
-| L4 | Containers | vector.c, list.c, hashmap.c, lfhashmap.c, treemap.c, stack.c, queue.c, set.c, deque.c, buffer.c, lfqueue.c, lfskiplist.c, shm_ring.c | ✅ Complete |
-| L3 | Algorithms | sort.c, functional.c, stream.c, regex.c | ✅ Complete |
-| L2 | Modules | json.c, json_parse.c, json_serialize.c, json_sax.c, threadpool.c, eventloop.c, parallel_sort.c, taskgraph.c, shm_channel.c | ✅ Complete |
+| L5 | Interface | sequence.c, map.c, iterator.c | ✅ Complete |
+| L4 | Containers | vector.c, list.c, hashmap.c, lfhashmap.c, lfhashmap_iter.c, treemap.c, treemap_map.c, stack.c, queue.c, set.c, deque.c, buffer.c, lfqueue.c, lfskiplist.c, shm_ring.c, threadsafewrapper.c / _seq.c / _misc.c | ✅ Complete |
+| L3 | Algorithms | sort.c, functional.c, stream.c, regex.c, regex_parse.c, regex_vm.c | ✅ Complete |
+| L2 | Modules | json.c, json_parse.c, json_serialize.c, json_sax.c, json_sax_lex.c, threadpool.c, threadpool_chase_lev.c, eventloop.c, eventloop_platform.c, eventloop_signal.c, eventloop_timer.c, eventloop_stream.c, parallel_sort.c, taskgraph.c, shm_channel.c, shm_channel_eventloop.c | ✅ Complete |
 
 ## Code Statistics
 
-- **Header files**: 50 (`include/cobalt/**/*.h`)
-- **Source files**: 61 (`src/**/*.c`)
-- **Unit test files**: 56 (`tests/unit/test_*.c`; 48 ctest modules — 8 helper files are invoked from their parent module entry point)
+- **Header files**: 51 (`include/cobalt/**/*.h`)
+- **Source files**: 63 (`src/**/*.c`)
+- **Unit test files**: 57 (`tests/unit/test_*.c`; 48 ctest modules — 9 helper files are invoked from their parent module entry point)
 - **Benchmark files**: 20 (`tests/benchmark/*.c`)
 - **Example files**: 17 (`examples/*.c`)
-- **Total lines of code (src + include)**: ~28,700
+- **Total lines of code (src + include)**: ~29,300
 - **Git commits**: 600+
 - **CTest targets passing**: 66/66 (100%: 48 unit suites + 18 benchmarks)
 
 ## Key Features
 
 1. **Object System**: Single inheritance with multi-interface support and atomic reference counting
-2. **Memory Management**: Arena, Pool, Slab, and System allocators with custom allocator injection, plus 3-Epoch Safe Memory Reclamation (`cobalt_ebr_t`) for lock-free data structures
+2. **Memory Management**: Arena, Pool, Slab, and System allocators with custom allocator injection, plus 3-Epoch Safe Memory Reclamation (`cobalt_ebr_t`) for lock-free data structures. A hardened checking allocator (`cobalt_checking_allocator_t`) adds canaries, double-free detection, and leak reports; Debug builds activate `COBALT_ASSERT` / `COBALT_CHECK` diagnostics.
 3. **Thread Safety**: Atomic operations with `stdatomic.h` and platform primitives
 4. **Cross-platform**: Linux (epoll, eventfd), macOS (kqueue), Windows support
 5. **JSON**: High-performance DOM and SAX streaming parser/serializer with escape handling
 6. **Thread Pool**: Work-stealing scheduler with Chase-Lev deques, Help-First waitgroup barriers, and parallel-for loops
 7. **Event Loop & Timing Wheel**: 4-level hierarchical timing wheel ($O(1)$ add/cancel), `eventfd` task dispatch, and `cobalt_stream_t` buffered async stream
 8. **Containers**: Vector, List, HashMap, TreeMap, Stack, Queue, Set, Deque, LFQueue (lock-free MPMC queue), Buffer (zero-copy dynamic stream buffer), Lock-Free SkipList (`lfskiplist.c`), and Shared Memory Rings (`shm_ring.c`: SPSC & Vyukov MPMC)
-9. **Algorithms**: Pattern-Defeating QuickSort (PDQSort), Introspective Heapsort, Adaptive Run MergeSort (TimSort-lite), binary search, find_if, for_each, predicates, Pike VM regex engine, functional streams (map/filter/fold)
+9. **Algorithms**: Pattern-Defeating QuickSort (PDQSort), Introspective Heapsort, Adaptive Run MergeSort (TimSort-lite), binary search, find_if, for_each, predicates, Pike VM regex engine, functional transform operators (`cobalt_map`, `cobalt_filter`, `cobalt_fold`) and stream slicing (`cobalt_stream_take` / `drop` / `take_while` / `drop_while`)
 10. **Parallel Algorithms**: In-place parallel PDQSort (`cobalt_parallel_qsort`) and stable parallel MergeSort (`cobalt_parallel_stable_sort`) with help-first work-stealing barriers
 11. **TaskGraph DAG Scheduler**: Event-driven DAG task scheduler (`cobalt_taskgraph_t`) with Kahn cycle detection and atomic in-degree dispatch (~4.64M tasks/s on 10k pipeline DAG)
 12. **Shared Memory IPC Channel**: Zero-copy cross-process channel (`cobalt_shm_channel_t`) with SPSC/MPMC topologies, spin/blocking/adaptive wait policies, and kernel syscall coalescing (~214 ns spin RTT, >20M msg/s streaming)
@@ -93,7 +93,7 @@ Cobalt is a comprehensive C11 framework providing object-oriented capabilities, 
 14. **HashMap Runtime APIs**: `cobalt_hashmap_set_funcs()` for runtime hash/equal replacement, `cobalt_hashmap_create_ext()`
 15. **TreeMap Custom Comparator**: `cobalt_treemap_create_ext()` with `cobalt_compare_func_t`
 16. **UNIX Domain Sockets**: `cobalt_eventloop_create_unix_server()` and `cobalt_eventloop_accept()` for local IPC
-17. **CI/CD**: GitHub Actions with format gate, clang-tidy, ASan/LSan, UBsan, Valgrind, benchmark regression checks, and ABI snapshot comparison
+17. **CI/CD**: GitHub Actions with format gate, clang-tidy, ASan/LSan, UBsan, TSan, combined ASan+UBSan trap mode, fuzz harnesses, Valgrind, benchmark regression checks, ABI snapshot comparison, and Linux/macOS/Windows cross-platform jobs
 
 ## Testing
 
@@ -104,9 +104,9 @@ ctest --output-on-failure
 ```
 
 All 66 CTest targets pass (100%): 48 unit suites + 18 benchmarks:
-- ✅ platform, atomic, allocator, arena, pool, slab, ebr
+- ✅ platform, debug_assert, checking_allocator, atomic, allocator, arena, pool, slab, ebr
 - ✅ error, error_stack, logger, object, class, interface
-- ✅ vector, list, hashmap, treemap, string, functional, stream, regex, set, deque
+- ✅ vector, list, hashmap, treemap, string, functional, stream, sort, regex, set, deque
 - ✅ json, json_sax, eventloop, stack, queue, lfqueue, lfskiplist, threadsafewrapper
 - ✅ sequence, iterator, map, thread, platform_utils, abi, shm
 - ✅ allocator_inject, thread_safety, threadpool, buffer, parallel_sort, taskgraph, lfhashmap
@@ -116,12 +116,11 @@ All 66 CTest targets pass (100%): 48 unit suites + 18 benchmarks:
 
 ## Documentation
 
-Comprehensive documentation in 7 categories:
+Comprehensive documentation in 6 categories:
 - **RFC/** - Architecture Decision Records
 - **SPEC/** - Detailed module specifications
-- **API/** - Public API reference
+- **API/** - Public API reference (plus `API_STABILITY.md`)
 - **UML/** - Architecture diagrams
-- **EXAMPLES/** - Working code examples
 - **TUTORIAL/** - User guide
 - **DEV_GUIDE/** - Developer guide
 
@@ -136,14 +135,14 @@ make test
 ```
 
 Supports:
-- Static library (libcobalt.a)
+- Static library (libcobalt.a) and shared library via `BUILD_SHARED_LIBS=ON`
 - CTest integration
 - pkg-config export
 - find_package() support
 
 ## Version
 
-Tagged as **v2.8.0** - Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & Concurrency Hardening
+CMake project version **2.8.0** (latest git tag: `v2.7.0`) - Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & Concurrency Hardening
 
 ## Phase 3 Updates
 
@@ -163,7 +162,7 @@ Tagged as **v2.8.0** - Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & C
 - Added tests for Set and Deque containers
 - Added tests for new algorithms (bsearch, find_if, for_each)
 - Added thread safety and allocator injection tests
-- Total: 41 tests, all passing
+- Total: 66 CTest targets, all passing (historical count at Phase 3: 41)
 
 ## Phase 4 Updates (v2.3.0)
 
@@ -191,10 +190,10 @@ Tagged as **v2.8.0** - Shared-Memory IPC Layer, Lock-Free Concurrent Hashmap & C
 
 All core features implemented and tested. Future enhancements:
 
-1. ~~Complete remaining test coverage~~ ✅ Done (22/22 tests)
+1. ~~Complete remaining test coverage~~ ✅ Done (66/66 CTest targets)
 2. ~~Add Stack/Queue containers~~ ✅ Done (already implemented)
-3. ~~Implement CI/CD pipeline~~ ✅ Done (GitHub Actions with Valgrind + ASan)
+3. ~~Implement CI/CD pipeline~~ ✅ Done (GitHub Actions with Valgrind + ASan + TSan + fuzz)
 4. ~~Publish to package managers~~ ✅ Done (vcpkg, Conan)
 5. Add Windows IOCP support for event loop
-6. Implement Stream Operators (map/filter/fold) per SPEC
+6. ~~Implement Stream Operators (map/filter/fold) per SPEC~~ ✅ Done (`cobalt_map` / `cobalt_filter` / `cobalt_fold` in `functional.h`)
 7. ~~Add List value-based remove~~ ✅ Done (cobalt_list_remove_if)
